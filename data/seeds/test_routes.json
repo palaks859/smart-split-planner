@@ -1,0 +1,10 @@
+{
+  "test_routes": [
+    { "id": "R1", "origin": "Bhopal", "destination": "Chennai", "candidate_hubs": ["Nagpur", "Hyderabad", "Vijayawada"] },
+    { "id": "R2", "origin": "Indore", "destination": "Bengaluru", "candidate_hubs": ["Mumbai", "Pune", "Hyderabad"] },
+    { "id": "R3", "origin": "Patna", "destination": "Kochi", "candidate_hubs": ["Kolkata", "Hyderabad", "Chennai", "Bengaluru"] },
+    { "id": "R4", "origin": "Jaipur", "destination": "Visakhapatnam", "candidate_hubs": ["Delhi", "Hyderabad", "Bhubaneswar"] },
+    { "id": "R5", "origin": "Lucknow", "destination": "Pune", "candidate_hubs": ["Delhi", "Bhopal", "Mumbai"] },
+    { "id": "R6", "origin": "Raipur", "destination": "Coimbatore", "candidate_hubs": ["Nagpur", "Hyderabad", "Chennai", "Bengaluru"] }
+  ]
+}

@@ -1,0 +1,17 @@
+.env
+backend/.env
+*.local
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+data/raw/*
+!data/raw/.gitkeep
+data/*.db
+data/*.sqlite
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+Thumbs.db
+.vscode/

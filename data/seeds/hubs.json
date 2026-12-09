@@ -1,0 +1,24 @@
+{
+  "hubs": [
+    { "city": "Bhopal", "state": "MP", "rail": ["BPL", "RKMP"], "air": ["BHO"], "lat": 23.2599, "lon": 77.4126 },
+    { "city": "Nagpur", "state": "MH", "rail": ["NGP", "AJNI"], "air": ["NAG"], "lat": 21.1458, "lon": 79.0882 },
+    { "city": "Hyderabad", "state": "TG", "rail": ["SC", "HYB", "KCG", "LPI"], "air": ["HYD"], "lat": 17.3850, "lon": 78.4867 },
+    { "city": "Chennai", "state": "TN", "rail": ["MAS", "MS", "TBM"], "air": ["MAA"], "lat": 13.0827, "lon": 80.2707 },
+    { "city": "Bengaluru", "state": "KA", "rail": ["SBC", "YPR", "SMVB", "KJM"], "air": ["BLR"], "lat": 12.9716, "lon": 77.5946 },
+    { "city": "Mumbai", "state": "MH", "rail": ["CSMT", "LTT", "BDTS", "MMCT", "DR"], "air": ["BOM"], "lat": 19.0760, "lon": 72.8777 },
+    { "city": "Pune", "state": "MH", "rail": ["PUNE", "HDP"], "air": ["PNQ"], "lat": 18.5204, "lon": 73.8567 },
+    { "city": "Delhi", "state": "DL", "rail": ["NDLS", "NZM", "DLI", "ANVT"], "air": ["DEL"], "lat": 28.6139, "lon": 77.2090 },
+    { "city": "Kolkata", "state": "WB", "rail": ["HWH", "SDAH", "KOAA", "SHM"], "air": ["CCU"], "lat": 22.5726, "lon": 88.3639 },
+    { "city": "Ahmedabad", "state": "GJ", "rail": ["ADI", "SBIB"], "air": ["AMD"], "lat": 23.0225, "lon": 72.5714 },
+    { "city": "Jaipur", "state": "RJ", "rail": ["JP", "DJP"], "air": ["JAI"], "lat": 26.9124, "lon": 75.7873 },
+    { "city": "Lucknow", "state": "UP", "rail": ["LKO", "LJN"], "air": ["LKO"], "lat": 26.8467, "lon": 80.9462 },
+    { "city": "Patna", "state": "BR", "rail": ["PNBE", "RJPB", "DNR"], "air": ["PAT"], "lat": 25.5941, "lon": 85.1376 },
+    { "city": "Bhubaneswar", "state": "OD", "rail": ["BBS"], "air": ["BBI"], "lat": 20.2961, "lon": 85.8245 },
+    { "city": "Visakhapatnam", "state": "AP", "rail": ["VSKP"], "air": ["VTZ"], "lat": 17.6868, "lon": 83.2185 },
+    { "city": "Vijayawada", "state": "AP", "rail": ["BZA"], "air": ["VGA"], "lat": 16.5062, "lon": 80.6480 },
+    { "city": "Indore", "state": "MP", "rail": ["INDB"], "air": ["IDR"], "lat": 22.7196, "lon": 75.8577 },
+    { "city": "Raipur", "state": "CG", "rail": ["R"], "air": ["RPR"], "lat": 21.2514, "lon": 81.6296 },
+    { "city": "Coimbatore", "state": "TN", "rail": ["CBE"], "air": ["CJB"], "lat": 11.0168, "lon": 76.9558 },
+    { "city": "Kochi", "state": "KL", "rail": ["ERS", "ERN"], "air": ["COK"], "lat": 9.9312, "lon": 76.2673 }
+  ]
+}
