@@ -1,0 +1,32 @@
+﻿{
+  "hub_cities": [
+    {"city": "Bhopal", "state": "Madhya Pradesh", "rail": ["BPL", "RKMP"], "air": ["BHO"], "bus": ["BPL-ISBT", "BPL-NADRA"], "lat": 23.2599, "lon": 77.4126, "coverage": "Full"},
+    {"city": "Indore", "state": "Madhya Pradesh", "rail": ["INDB"], "air": ["IDR"], "bus": ["IDR-AICTSL", "IDR-SARWATE"], "lat": 22.7196, "lon": 75.8577, "coverage": "Full"},
+    {"city": "Nagpur", "state": "Maharashtra", "rail": ["NGP", "AJNI"], "air": ["NAG"], "bus": ["NGP-GANESHPETH"], "lat": 21.1458, "lon": 79.0882, "coverage": "Full"},
+    {"city": "Hyderabad", "state": "Telangana", "rail": ["SC", "HYB", "KCG"], "air": ["HYD"], "bus": ["HYD-MGBS", "HYD-JBS"], "lat": 17.3850, "lon": 78.4867, "coverage": "Full"},
+    {"city": "Chennai", "state": "Tamil Nadu", "rail": ["MAS", "MS", "TBM"], "air": ["MAA"], "bus": ["MAS-CMBT", "MAS-KCBT"], "lat": 13.0827, "lon": 80.2707, "coverage": "Full"},
+    {"city": "Bengaluru", "state": "Karnataka", "rail": ["SBC", "YPR", "SMVB"], "air": ["BLR"], "bus": ["BLR-MAJESTIC", "BLR-SHANTINAGAR"], "lat": 12.9716, "lon": 77.5946, "coverage": "Full"},
+    {"city": "New Delhi", "state": "Delhi", "rail": ["NDLS", "NZM", "ANVT"], "air": ["DEL"], "bus": ["DEL-ISBT-KG"], "lat": 28.6139, "lon": 77.2090, "coverage": "Full"},
+    {"city": "Mumbai", "state": "Maharashtra", "rail": ["CSMT", "MMCT", "LTT", "BDTS"], "air": ["BOM"], "bus": ["BOM-BORIVALI", "BOM-DADAR"], "lat": 19.0760, "lon": 72.8777, "coverage": "Full"},
+    {"city": "Pune", "state": "Maharashtra", "rail": ["PUNE"], "air": ["PNQ"], "bus": ["PUNE-SWARGATE", "PUNE-WAKDEWADI"], "lat": 18.5204, "lon": 73.8567, "coverage": "Full"},
+    {"city": "Kolkata", "state": "West Bengal", "rail": ["HWH", "SDAH", "KOAA"], "air": ["CCU"], "bus": ["CCU-ESPLANADE"], "lat": 22.5726, "lon": 88.3639, "coverage": "Full"},
+    {"city": "Ahmedabad", "state": "Gujarat", "rail": ["ADI"], "air": ["AMD"], "bus": ["AMD-GEETAMANDIR"], "lat": 23.0225, "lon": 72.5714, "coverage": "Full"},
+    {"city": "Jaipur", "state": "Rajasthan", "rail": ["JP"], "air": ["JAI"], "bus": ["JAI-SINDHICAMP"], "lat": 26.9124, "lon": 75.7873, "coverage": "Full"},
+    {"city": "Lucknow", "state": "Uttar Pradesh", "rail": ["LKO", "LJN"], "air": ["LKO"], "bus": ["LKO-ALAMBAGH"], "lat": 26.8467, "lon": 80.9462, "coverage": "Full"},
+    {"city": "Patna", "state": "Bihar", "rail": ["PNBE", "PPTA"], "air": ["PAT"], "bus": ["PAT-PATLIPUTRA"], "lat": 25.5941, "lon": 85.1376, "coverage": "Full"},
+    {"city": "Vijayawada", "state": "Andhra Pradesh", "rail": ["BZA"], "air": ["VGA"], "bus": ["BZA-PNBS"], "lat": 16.5062, "lon": 80.6480, "coverage": "Full"},
+    {"city": "Visakhapatnam", "state": "Andhra Pradesh", "rail": ["VSKP"], "air": ["VTZ"], "bus": ["VTZ-DWARAKA"], "lat": 17.6868, "lon": 83.2185, "coverage": "Full"},
+    {"city": "Kochi", "state": "Kerala", "rail": ["ERS", "ERN"], "air": ["COK"], "bus": ["COK-VYTILLA"], "lat": 9.9312, "lon": 76.2673, "coverage": "Full"},
+    {"city": "Coimbatore", "state": "Tamil Nadu", "rail": ["CBE"], "air": ["CJB"], "bus": ["CBE-GANDHIPURAM"], "lat": 11.0168, "lon": 76.9558, "coverage": "Full"},
+    {"city": "Jhansi", "state": "Uttar Pradesh", "rail": ["VGLJ"], "air": [], "bus": ["VGLJ-BUS"], "lat": 25.4484, "lon": 78.5685, "coverage": "Partial"},
+    {"city": "Raipur", "state": "Chhattisgarh", "rail": ["R"], "air": ["RPR"], "bus": ["RPR-BHATAGAON"], "lat": 21.2514, "lon": 81.6296, "coverage": "Full"}
+  ],
+  "test_routes": [
+    {"id": "TR-01", "from": "Bhopal", "to": "Chennai", "hubs": ["Nagpur", "Hyderabad", "Vijayawada"]},
+    {"id": "TR-02", "from": "Indore", "to": "Bengaluru", "hubs": ["Mumbai", "Pune", "Hyderabad"]},
+    {"id": "TR-03", "from": "Lucknow", "to": "Kochi", "hubs": ["New Delhi", "Hyderabad", "Bengaluru", "Coimbatore"]},
+    {"id": "TR-04", "from": "Patna", "to": "Pune", "hubs": ["New Delhi", "Nagpur", "Mumbai"]},
+    {"id": "TR-05", "from": "Jaipur", "to": "Visakhapatnam", "hubs": ["New Delhi", "Hyderabad", "Vijayawada"]},
+    {"id": "TR-06", "from": "Bhopal", "to": "Banda", "hubs": ["Jhansi"], "note": "Tests nearest-drop road fallback"}
+  ]
+}
