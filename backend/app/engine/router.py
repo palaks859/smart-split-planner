@@ -1,4 +1,4 @@
-import heapq
+﻿import heapq
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
@@ -269,6 +269,7 @@ class SplitJourneyRouter:
             dest_stops=dest_stops,
             travel_date=travel_date,
             stop_to_city=self.graph.stop_to_city,
+            stop_to_mode=self.graph.stop_to_mode,
         )
         base_edges = self.graph.build_edges_for_window(travel_date, window_days=2)
         return self._merge_edges(base_edges, overlay)

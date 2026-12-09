@@ -1,4 +1,4 @@
-import math
+﻿import math
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -68,6 +68,7 @@ class TimeExpandedGraph:
         self.places_by_name: Dict[str, PlaceRecord] = {}
         self.city_to_stops: Dict[str, List[str]] = {}
         self.stop_to_city: Dict[str, str] = {}
+        self.stop_to_mode: Dict[str, str] = {}
         self.transfer_rules: Dict[Tuple[str, str], Tuple[int, int]] = {}
         self.drop_options: Dict[str, List[DropOption]] = {}
         self._load_metadata()
@@ -81,10 +82,11 @@ class TimeExpandedGraph:
                     place_id=pid, name=name, state=state, place_type=ptype, lat=lat, lon=lon, coverage=cov
                 )
 
-            for code, city in conn.execute("SELECT stop_code, city FROM stops"):
+            for code, city, mode in conn.execute("SELECT stop_code, city, mode FROM stops"):
                 key = city.strip().lower()
                 self.city_to_stops.setdefault(key, []).append(code)
                 self.stop_to_city[code] = city
+                self.stop_to_mode[code] = mode
 
             for from_m, to_m, min_buf, night_buf in conn.execute(
                 "SELECT from_mode, to_mode, min_buffer_mins, night_extra_buffer_mins FROM transfer_rules"

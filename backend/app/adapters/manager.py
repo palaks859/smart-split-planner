@@ -1,7 +1,7 @@
 import asyncio
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from backend.app.adapters.bus_adapter import BusAdapter
 from backend.app.adapters.cache import AdapterCache
@@ -25,11 +25,20 @@ class AdapterManager:
         dest_stops: List[str],
         travel_date: datetime,
         stop_to_city: Dict[str, str],
+        stop_to_mode: Optional[Dict[str, str]] = None,
     ) -> List[ScheduleEdge]:
+        mode_map = stop_to_mode or {}
+        air_origins = [s for s in origin_stops if mode_map.get(s, "air") == "air"][:2]
+        air_dests = [s for s in dest_stops if mode_map.get(s, "air") == "air"][:2]
+        rail_origins = [s for s in origin_stops if mode_map.get(s, "rail") == "rail"][:2]
+        rail_dests = [s for s in dest_stops if mode_map.get(s, "rail") == "rail"][:2]
+
         tasks = []
-        for o_code in origin_stops[:2]:
-            for d_code in dest_stops[:2]:
+        for o_code in air_origins:
+            for d_code in air_dests:
                 tasks.append(self.flight_adapter.fetch_legs(o_code, d_code, travel_date))
+        for o_code in rail_origins:
+            for d_code in rail_dests:
                 tasks.append(self.train_adapter.fetch_legs(o_code, d_code, travel_date))
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
