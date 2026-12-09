@@ -1,6 +1,7 @@
+import json
 import sqlite3
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,7 +14,7 @@ from backend.app.schemas.transit import Journey
 app = FastAPI(
     title="Smart Split-Journey Planner API",
     description="Indian multimodal transit routing engine comparing direct and split journeys in INR and IST.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -25,6 +26,26 @@ app.add_middleware(
 )
 
 router_engine = SplitJourneyRouter(db_path=DEFAULT_DB_PATH)
+
+
+def _ensure_saved_routes_table() -> None:
+    with sqlite3.connect(DEFAULT_DB_PATH) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS saved_routes (
+                route_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                label TEXT NOT NULL,
+                origin TEXT NOT NULL,
+                destination TEXT NOT NULL,
+                travel_date TEXT NOT NULL,
+                value_of_hour_inr REAL NOT NULL DEFAULT 100.0,
+                best_summary_json TEXT,
+                created_at_ist TEXT NOT NULL
+            )
+            """
+        )
+        conn.commit()
 
 
 class SearchRequest(BaseModel):
@@ -68,6 +89,28 @@ class CrowdFareReport(BaseModel):
     travel_class: Optional[str] = None
     reported_fare_inr: int = Field(..., gt=0)
     reported_status: Optional[str] = "CNF"
+
+
+class SavedRouteCreate(BaseModel):
+    user_id: str = Field(..., min_length=2)
+    label: str = Field(..., min_length=1, max_length=80)
+    origin: str = Field(..., min_length=2)
+    destination: str = Field(..., min_length=2)
+    travel_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    value_of_hour_inr: float = Field(default=100.0, ge=0.0, le=2000.0)
+    best_summary: Optional[Dict[str, Any]] = None
+
+
+class SavedRouteOut(BaseModel):
+    route_id: int
+    user_id: str
+    label: str
+    origin: str
+    destination: str
+    travel_date: str
+    value_of_hour_inr: float
+    best_summary: Optional[Dict[str, Any]]
+    created_at_ist: str
 
 
 @app.get("/api/health")
@@ -205,3 +248,87 @@ def submit_crowd_fare(report: CrowdFareReport) -> dict:
         )
         conn.commit()
     return {"status": "recorded", "created_at_ist": created_ist}
+
+
+@app.get("/api/saved-routes", response_model=List[SavedRouteOut])
+def list_saved_routes(user_id: str = Query(..., min_length=2)) -> List[SavedRouteOut]:
+    _ensure_saved_routes_table()
+    with sqlite3.connect(DEFAULT_DB_PATH) as conn:
+        rows = conn.execute(
+            """
+            SELECT route_id, user_id, label, origin, destination, travel_date,
+                   value_of_hour_inr, best_summary_json, created_at_ist
+            FROM saved_routes
+            WHERE user_id = ?
+            ORDER BY route_id DESC
+            """,
+            (user_id.strip(),),
+        ).fetchall()
+
+    return [
+        SavedRouteOut(
+            route_id=r[0],
+            user_id=r[1],
+            label=r[2],
+            origin=r[3],
+            destination=r[4],
+            travel_date=r[5],
+            value_of_hour_inr=r[6],
+            best_summary=json.loads(r[7]) if r[7] else None,
+            created_at_ist=r[8],
+        )
+        for r in rows
+    ]
+
+
+@app.post("/api/saved-routes", response_model=SavedRouteOut)
+def create_saved_route(payload: SavedRouteCreate) -> SavedRouteOut:
+    _ensure_saved_routes_table()
+    created_ist = datetime.now(IST).isoformat()
+    summary_str = json.dumps(payload.best_summary) if payload.best_summary else None
+    with sqlite3.connect(DEFAULT_DB_PATH) as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO saved_routes (
+                user_id, label, origin, destination, travel_date, value_of_hour_inr, best_summary_json, created_at_ist
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                payload.user_id.strip(),
+                payload.label.strip(),
+                payload.origin.strip(),
+                payload.destination.strip(),
+                payload.travel_date,
+                payload.value_of_hour_inr,
+                summary_str,
+                created_ist,
+            ),
+        )
+        conn.commit()
+        route_id = int(cur.lastrowid)
+
+    return SavedRouteOut(
+        route_id=route_id,
+        user_id=payload.user_id.strip(),
+        label=payload.label.strip(),
+        origin=payload.origin.strip(),
+        destination=payload.destination.strip(),
+        travel_date=payload.travel_date,
+        value_of_hour_inr=payload.value_of_hour_inr,
+        best_summary=payload.best_summary,
+        created_at_ist=created_ist,
+    )
+
+
+@app.delete("/api/saved-routes/{route_id}")
+def delete_saved_route(route_id: int, user_id: str = Query(..., min_length=2)) -> dict:
+    _ensure_saved_routes_table()
+    with sqlite3.connect(DEFAULT_DB_PATH) as conn:
+        cur = conn.execute(
+            "DELETE FROM saved_routes WHERE route_id = ? AND user_id = ?",
+            (route_id, user_id.strip()),
+        )
+        conn.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Saved route not found")
+    return {"status": "deleted", "route_id": route_id}

@@ -73,3 +73,30 @@ def test_crowd_fare_submission() -> None:
     )
     assert resp.status_code == 200
     assert resp.json()["status"] == "recorded"
+
+
+def test_saved_routes_crud_lifecycle() -> None:
+    user_id = "user-palak-2027"
+    create = client.post(
+        "/api/saved-routes",
+        json={
+            "user_id": user_id,
+            "label": "Bhopal to Chennai Winter Break",
+            "origin": "Bhopal",
+            "destination": "Chennai",
+            "travel_date": "2026-12-20",
+            "value_of_hour_inr": 50.0,
+            "best_summary": {"total_fare_inr": 2330, "is_split": True},
+        },
+    )
+    assert create.status_code == 200
+    route_id = create.json()["route_id"]
+
+    listing = client.get("/api/saved-routes", params={"user_id": user_id})
+    assert listing.status_code == 200
+    assert len(listing.json()) == 1
+    assert listing.json()[0]["label"] == "Bhopal to Chennai Winter Break"
+
+    deleted = client.delete(f"/api/saved-routes/{route_id}", params={"user_id": user_id})
+    assert deleted.status_code == 200
+    assert client.get("/api/saved-routes", params={"user_id": user_id}).json() == []

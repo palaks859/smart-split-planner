@@ -1,4 +1,4 @@
-﻿import json
+import json
 import sqlite3
 from pathlib import Path
 
@@ -147,7 +147,20 @@ def seed_database(conn: sqlite3.Connection) -> None:
         "INSERT OR REPLACE INTO schedules VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         sample_schedules,
     )
-    conn.commit()
+            conn.execute("""
+            CREATE TABLE IF NOT EXISTS saved_routes (
+                route_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT NOT NULL,
+                label TEXT NOT NULL,
+                origin TEXT NOT NULL,
+                destination TEXT NOT NULL,
+                travel_date TEXT NOT NULL,
+                value_of_hour_inr REAL NOT NULL DEFAULT 100.0,
+                best_summary_json TEXT,
+                created_at_ist TEXT NOT NULL
+            )
+        """)
+        conn.commit()
 
 
 if __name__ == "__main__":
