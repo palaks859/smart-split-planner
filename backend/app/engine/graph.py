@@ -57,9 +57,8 @@ class ScheduleEdge:
     quota: Optional[str]
     seat_status: Optional[str]
     freshness: str
-    observed_at_ist: Optional[datetime] = None
-    observed_at_ist: Optional[datetime] = None
     booking_url: str
+    observed_at_ist: Optional[datetime] = None
 
 
 class TimeExpandedGraph:
@@ -110,11 +109,6 @@ class TimeExpandedGraph:
                 )
 
     def resolve_destination_targets(self, dest_name: str) -> List[Tuple[str, Optional[DropOption], str]]:
-        """
-        Return list of (routable_city_lower, drop_option_or_none, coverage_tag).
-        If dest_name has direct stops, returns [(dest_lower, None, coverage)].
-        Otherwise widens search across precomputed drops / nearby hubs (10..200 km).
-        """
         key = dest_name.strip().lower()
         place = self.places_by_name.get(key)
         if key in self.city_to_stops:
@@ -124,14 +118,12 @@ class TimeExpandedGraph:
         if not place:
             return []
 
-        # 1. Check explicit precomputed road drops first
         if place.place_id in self.drop_options:
             targets: List[Tuple[str, Optional[DropOption], str]] = []
             for opt in sorted(self.drop_options[place.place_id], key=lambda x: x.road_distance_km):
                 targets.append((opt.hub_city.lower(), opt, place.coverage))
             return targets
 
-        # 2. Fallback widening radius search (10, 25, 50, 100, 200 km) against connected hubs
         for radius_km in (10, 25, 50, 100, 200):
             nearby: List[Tuple[float, PlaceRecord]] = []
             for candidate_key, candidate in self.places_by_name.items():
@@ -158,7 +150,6 @@ class TimeExpandedGraph:
         return []
 
     def prune_corridor_hubs(self, origin_lower: str, dest_lower: str, max_hubs: int = 22) -> Set[str]:
-        """Keep intermediate hubs within a 1.45x detour ellipse so graph search stays fast."""
         o_place = self.places_by_name.get(origin_lower)
         d_place = self.places_by_name.get(dest_lower)
         if not o_place or not d_place:
