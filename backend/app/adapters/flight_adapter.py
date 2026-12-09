@@ -1,4 +1,4 @@
-import os
+﻿import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -75,7 +75,7 @@ class FlightAdapter:
         edges: List[ScheduleEdge] = []
         for idx, item in enumerate(items):
             dep_iso = item.get("departure_at")
-            dep_dt = datetime.fromisoformat(dep_iso).astimezone(IST) if dep_iso else travel_date.replace(hour=10, minute=0)
+            dep_dt = datetime.fromisoformat(dep_iso).astimezone(IST) if dep_iso else travel_date.replace(hour=10, minute=0, tzinfo=IST)
             duration_mins = int(item.get("duration_to") or item.get("duration") or 135)
             arr_dt = dep_dt.replace(minute=dep_dt.minute)
             from datetime import timedelta

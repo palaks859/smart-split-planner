@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from backend.app.adapters.cache import AdapterCache
 from backend.app.main import app
 
 client = TestClient(app)
@@ -35,7 +36,14 @@ def test_search_endpoint_returns_dashboard_windows() -> None:
 
 
 def test_search_uses_live_cache_override_when_available() -> None:
-    # 2026-12-25 has a cached live flight BHO->MAA at Rs 6,890 from test_adapters
+    cache = AdapterCache()
+    cache.set(
+        "flight:BHO:MAA:2026-12-25",
+        "flight",
+        [{"airline": "IndiGo", "flight_number": 999, "duration_to": 245, "price": 6890}],
+        ttl_seconds=900,
+    )
+
     resp = client.post(
         "/api/search",
         json={
