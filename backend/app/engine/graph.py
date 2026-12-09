@@ -1,4 +1,4 @@
-﻿import math
+import math
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
