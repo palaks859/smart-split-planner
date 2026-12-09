@@ -1,5 +1,5 @@
-﻿import os
-from datetime import datetime
+import os
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -73,12 +73,11 @@ class FlightAdapter:
         freshness: str,
     ) -> List[ScheduleEdge]:
         edges: List[ScheduleEdge] = []
+        base_day = datetime(travel_date.year, travel_date.month, travel_date.day, tzinfo=IST)
         for idx, item in enumerate(items):
             dep_iso = item.get("departure_at")
-            dep_dt = datetime.fromisoformat(dep_iso).astimezone(IST) if dep_iso else travel_date.replace(hour=10, minute=0, tzinfo=IST)
+            dep_dt = datetime.fromisoformat(dep_iso).astimezone(IST) if dep_iso else base_day.replace(hour=10, minute=0)
             duration_mins = int(item.get("duration_to") or item.get("duration") or 135)
-            arr_dt = dep_dt.replace(minute=dep_dt.minute)
-            from datetime import timedelta
             arr_dt = dep_dt + timedelta(minutes=duration_mins)
             airline = item.get("airline", "IndiGo")
             flight_no = f"{airline}-{item.get('flight_number', 100 + idx)}"
