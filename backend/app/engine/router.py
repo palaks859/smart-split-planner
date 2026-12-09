@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from backend.app.adapters.freshness import format_freshness_label
 from backend.app.adapters.manager import AdapterManager
 from backend.app.engine.graph import (
     DEFAULT_DB_PATH,
@@ -351,8 +352,8 @@ class SplitJourneyRouter:
                     seat_status=edge.seat_status,
                     bus_operator_type=edge.bus_operator_type,
                     freshness=edge.freshness,  # type: ignore[arg-type]
-                    freshness_label=FRESHNESS_LABELS.get(edge.freshness, "scheduled"),
-                    observed_at_ist=now_ist,
+                    freshness_label=format_freshness_label(edge.freshness, edge.observed_at_ist or now_ist, now_ist),
+                    observed_at_ist=(edge.observed_at_ist or now_ist),
                     risk_tags=tags,
                     booking_url=edge.booking_url,
                 )
@@ -394,7 +395,7 @@ class SplitJourneyRouter:
                     seat_status="ESTIMATED",
                     freshness="estimated",
                     freshness_label="approx.",
-                    observed_at_ist=now_ist,
+                    observed_at_ist=(edge.observed_at_ist or now_ist),
                     risk_tags=["ESTIMATED_LAST_MILE"],
                     booking_url="https://www.openstreetmap.org/",
                 )

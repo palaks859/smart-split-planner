@@ -24,21 +24,21 @@ class TrainAdapter:
 
         cached = self.cache.get(cache_key, allow_stale=False)
         if cached:
-            payload, freshness, _ = cached
-            return self._parse_payload(payload, origin_code, dest_code, travel_date, freshness)
+            payload, freshness, observed_dt = cached
+            return self._parse_payload(payload, origin_code, dest_code, travel_date, freshness, observed_dt)
 
         live_items: Optional[List[Dict[str, Any]]] = None
         if self.api_key:
             live_items = await self._query_railradar(origin_code, dest_code, date_str)
 
         if live_items:
-            self.cache.set(cache_key, "train", live_items, ttl_seconds=600)
-            return self._parse_payload(live_items, origin_code, dest_code, travel_date, "live")
+            observed_dt = self.cache.set(cache_key, "train", live_items, ttl_seconds=600)
+            return self._parse_payload(live_items, origin_code, dest_code, travel_date, "live", observed_dt)
 
         stale = self.cache.get(cache_key, allow_stale=True)
         if stale:
-            payload, freshness, _ = stale
-            return self._parse_payload(payload, origin_code, dest_code, travel_date, freshness)
+            payload, freshness, observed_dt = stale
+            return self._parse_payload(payload, origin_code, dest_code, travel_date, freshness, observed_dt)
 
         return []
 
@@ -64,6 +64,7 @@ class TrainAdapter:
         dest_code: str,
         travel_date: datetime,
         freshness: str,
+        observed_dt: datetime,
     ) -> List[ScheduleEdge]:
         edges: List[ScheduleEdge] = []
         base_day = datetime(travel_date.year, travel_date.month, travel_date.day, tzinfo=IST)
@@ -94,6 +95,7 @@ class TrainAdapter:
                     quota=item.get("quota", "General"),
                     seat_status=item.get("seat_status", "CNF"),
                     freshness=freshness,
+                    observed_at_ist=observed_dt,
                     booking_url="https://www.irctc.co.in/",
                 )
             )

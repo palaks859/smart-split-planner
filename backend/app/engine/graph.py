@@ -57,6 +57,8 @@ class ScheduleEdge:
     quota: Optional[str]
     seat_status: Optional[str]
     freshness: str
+    observed_at_ist: Optional[datetime] = None
+    observed_at_ist: Optional[datetime] = None
     booking_url: str
 
 
