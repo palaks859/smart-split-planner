@@ -19,7 +19,7 @@ interface ModeWindowConfig {
 }
 
 function PlannerDashboard() {
-  const { displayName, isGuest, signOut } = useAuth();
+  const { displayName, isAuthenticatedOrGuest, isGuest, signOut } = useAuth();
   const [loginOpen, setLoginOpen] = useState(false);
 
   const [activeRequest, setActiveRequest] = useState<SearchRequest | null>(null);
@@ -91,6 +91,10 @@ function PlannerDashboard() {
     windowFilter === "all"
       ? modeWindows
       : modeWindows.filter((w) => w.key === windowFilter);
+
+  if (!isAuthenticatedOrGuest) {
+    return <LoginModal fullPage />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">

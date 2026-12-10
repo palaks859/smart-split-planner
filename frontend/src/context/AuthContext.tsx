@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabase";
 const GUEST_STORAGE_KEY = "ssp_guest_user_id";
 const LOCAL_USERS_KEY = "ssp_local_users";
 const ACTIVE_LOCAL_USER_KEY = "ssp_active_local_user";
+const AUTH_GATE_PASSED_KEY = "ssp_auth_gate_passed";
 
 function getOrCreateGuestId(): string {
   const existing = localStorage.getItem(GUEST_STORAGE_KEY);
@@ -26,6 +27,7 @@ interface AuthContextValue {
   userId: string;
   userEmail: string | null;
   displayName: string;
+  isAuthenticatedOrGuest: boolean;
   isGuest: boolean;
   isConfigured: boolean;
   loading: boolean;
@@ -49,6 +51,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return null;
     }
   });
+  const [gatePassed, setGatePassed] = useState<boolean>(() => {
+    return sessionStorage.getItem(AUTH_GATE_PASSED_KEY) === "1" || Boolean(localStorage.getItem(ACTIVE_LOCAL_USER_KEY));
+  });
   const [guestId] = useState<string>(() => getOrCreateGuestId());
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
 
@@ -60,11 +65,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session ?? null);
       setUser(data.session?.user ?? null);
+      if (data.session?.user) {
+        setGatePassed(true);
+      }
       setLoading(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession ?? null);
       setUser(nextSession?.user ?? null);
+      if (nextSession?.user) {
+        setGatePassed(true);
+      }
       setLoading(false);
     });
     return () => listener.subscription.unsubscribe();
@@ -77,6 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (supabase) {
       const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+      if (!error) setGatePassed(true);
       return error ? error.message : null;
     }
     const raw = localStorage.getItem(LOCAL_USERS_KEY);
@@ -90,7 +102,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     const active = { id: match.id, email: match.email };
     localStorage.setItem(ACTIVE_LOCAL_USER_KEY, JSON.stringify(active));
+    sessionStorage.setItem(AUTH_GATE_PASSED_KEY, "1");
     setLocalUser(active);
+    setGatePassed(true);
     return null;
   };
 
@@ -101,6 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (supabase) {
       const { error } = await supabase.auth.signUp({ email: cleanEmail, password });
+      if (!error) setGatePassed(true);
       return error ? error.message : null;
     }
     const raw = localStorage.getItem(LOCAL_USERS_KEY);
@@ -117,13 +132,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(accounts));
     const active = { id: newAcct.id, email: newAcct.email };
     localStorage.setItem(ACTIVE_LOCAL_USER_KEY, JSON.stringify(active));
+    sessionStorage.setItem(AUTH_GATE_PASSED_KEY, "1");
     setLocalUser(active);
+    setGatePassed(true);
     return null;
   };
 
   const signInWithGoogle = async (): Promise<string | null> => {
     if (!supabase) {
-      return "Google OAuth requires VITE_SUPABASE_URL in frontend/.env — use Email Sign-In or Guest mode right now.";
+      return "Google OAuth requires VITE_SUPABASE_URL in frontend/.env — use Email Sign-In or Continue as Guest.";
     }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -134,21 +151,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const continueAsGuest = () => {
     localStorage.removeItem(ACTIVE_LOCAL_USER_KEY);
+    sessionStorage.setItem(AUTH_GATE_PASSED_KEY, "1");
     setLocalUser(null);
+    setGatePassed(true);
   };
 
   const signOut = async () => {
     if (supabase) await supabase.auth.signOut();
     localStorage.removeItem(ACTIVE_LOCAL_USER_KEY);
+    sessionStorage.removeItem(AUTH_GATE_PASSED_KEY);
     setSession(null);
     setUser(null);
     setLocalUser(null);
+    setGatePassed(false);
   };
 
   const activeUserId = user?.id ?? localUser?.id ?? guestId;
   const activeEmail = user?.email ?? localUser?.email ?? null;
   const isGuest = !user && !localUser;
-  const displayName = activeEmail ?? `Guest (${guestId})`;
+  const displayName = activeEmail ? activeEmail.split("@")[0] : "Guest";
 
   return (
     <AuthContext.Provider
@@ -158,6 +179,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userId: activeUserId,
         userEmail: activeEmail,
         displayName,
+        isAuthenticatedOrGuest: gatePassed,
         isGuest,
         isConfigured: true,
         loading,

@@ -23,6 +23,27 @@ const MODE_COLORS: Record<string, string> = {
   road_drop: "#d97706",
 };
 
+const RASTER_OSM_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: "&copy; OpenStreetMap contributors",
+    },
+  },
+  layers: [
+    {
+      id: "osm-tiles",
+      type: "raster",
+      source: "osm",
+      minzoom: 0,
+      maxzoom: 19,
+    },
+  ],
+};
+
 export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -40,7 +61,7 @@ export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
     if (!containerRef.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+      style: RASTER_OSM_STYLE,
       center: [78.9629, 21.5937],
       zoom: 4.3,
     });
@@ -115,7 +136,7 @@ export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
           source: srcId,
           paint: {
             "line-color": color,
-            "line-width": 4,
+            "line-width": 4.5,
             "line-dasharray": leg.mode === "road_drop" ? [2, 2] : [1, 0],
           },
         });
@@ -125,7 +146,7 @@ export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
           { stop: to, label: `${leg.dest_city} (${leg.dest_code})` },
         ].forEach(({ stop, label }) => {
           const el = document.createElement("div");
-          el.className = "h-3.5 w-3.5 rounded-full border-2 border-white shadow-md";
+          el.className = "h-4 w-4 rounded-full border-2 border-white shadow-md";
           el.style.backgroundColor = color;
 
           const marker = new maplibregl.Marker({ element: el })
@@ -164,15 +185,15 @@ export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
           <h3 className="text-sm font-bold text-slate-900">
             Interactive Corridor & Hub Transfer Map
           </h3>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-slate-700">
             {journey
-              ? `Showing ${journey.legs.map((l) => `${l.origin_city} (${l.origin_code})`).join(" â†’ ")} â†’ ${
+              ? `Showing ${journey.legs.map((l) => `${l.origin_city} (${l.origin_code})`).join(" \u2192 ")} \u2192 ${
                   journey.legs[journey.legs.length - 1]?.dest_city
                 }`
-              : "Search a corridor to plot stations, airports, bus stands & layovers"}
+              : "Select Origin and Destination to plot stations, airports & transfer hubs"}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-700">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-800">
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-indigo-600" /> Train
           </span>
@@ -197,7 +218,7 @@ export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
               key={i}
               className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900"
             >
-              Transfer Hub: <strong>{lay.hub_city}</strong> ({lay.wait_mins}m layover Â· min {lay.min_required_mins}m)
+              Transfer Hub: <strong>{lay.hub_city}</strong> ({lay.wait_mins}m layover · min {lay.min_required_mins}m)
             </span>
           ))}
         </div>
