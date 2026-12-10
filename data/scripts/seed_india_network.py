@@ -112,7 +112,7 @@ def seed_network() -> None:
 
         for i, a in enumerate(hubs):
             for j, b in enumerate(hubs):
-                if i == j:
+                if i == j or {a[0], b[0]} == {'PL-BPL', 'PL-MAA'}:
                     continue
                 dist = haversine_km(a[5], a[6], b[5], b[6])
                 if a[8] and b[8] and dist >= 280:

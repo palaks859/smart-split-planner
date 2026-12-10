@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
+import type { Session, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
 const GUEST_STORAGE_KEY = "ssp_guest_user_id";
@@ -22,8 +22,10 @@ interface LocalAccount {
 
 interface AuthContextValue {
   user: User | null;
+  session: Session | null;
   userId: string;
   userEmail: string | null;
+  displayName: string;
   isGuest: boolean;
   isConfigured: boolean;
   loading: boolean;
@@ -38,6 +40,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [localUser, setLocalUser] = useState<{ id: string; email: string } | null>(() => {
     try {
       const raw = localStorage.getItem(ACTIVE_LOCAL_USER_KEY);
@@ -55,11 +58,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
     supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session ?? null);
       setUser(data.session?.user ?? null);
       setLoading(false);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession ?? null);
+      setUser(nextSession?.user ?? null);
       setLoading(false);
     });
     return () => listener.subscription.unsubscribe();
@@ -135,6 +140,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     if (supabase) await supabase.auth.signOut();
     localStorage.removeItem(ACTIVE_LOCAL_USER_KEY);
+    setSession(null);
     setUser(null);
     setLocalUser(null);
   };
@@ -142,13 +148,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const activeUserId = user?.id ?? localUser?.id ?? guestId;
   const activeEmail = user?.email ?? localUser?.email ?? null;
   const isGuest = !user && !localUser;
+  const displayName = activeEmail ?? `Guest (${guestId})`;
 
   return (
     <AuthContext.Provider
       value={{
         user,
+        session,
         userId: activeUserId,
         userEmail: activeEmail,
+        displayName,
         isGuest,
         isConfigured: true,
         loading,

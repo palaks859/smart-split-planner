@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import maplibregl from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Journey } from "../types/transit";
 
@@ -62,7 +62,7 @@ export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
 
       const style = map.getStyle();
       if (style?.layers) {
-        style.layers.forEach((layer) => {
+        style.layers.forEach((layer: { id: string }) => {
           if (layer.id.startsWith("leg-line-")) {
             map.removeLayer(layer.id);
           }
@@ -166,7 +166,7 @@ export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
           </h3>
           <p className="text-xs text-slate-600">
             {journey
-              ? `Showing ${journey.legs.map((l) => `${l.origin_city} (${l.origin_code})`).join(" → ")} → ${
+              ? `Showing ${journey.legs.map((l) => `${l.origin_city} (${l.origin_code})`).join(" â†’ ")} â†’ ${
                   journey.legs[journey.legs.length - 1]?.dest_city
                 }`
               : "Search a corridor to plot stations, airports, bus stands & layovers"}
@@ -197,7 +197,7 @@ export const RouteMapPanel: React.FC<RouteMapPanelProps> = ({ journey }) => {
               key={i}
               className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900"
             >
-              Transfer Hub: <strong>{lay.hub_city}</strong> ({lay.wait_mins}m layover · min {lay.min_required_mins}m)
+              Transfer Hub: <strong>{lay.hub_city}</strong> ({lay.wait_mins}m layover Â· min {lay.min_required_mins}m)
             </span>
           ))}
         </div>
