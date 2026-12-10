@@ -1,12 +1,21 @@
 import { useState } from "react";
+import { CrowdFareModal } from "./components/CrowdFareModal";
 import { JourneyCard } from "./components/JourneyCard";
 import { LoginModal } from "./components/LoginModal";
 import { SavedRoutesPanel } from "./components/SavedRoutesPanel";
 import { SearchBar } from "./components/SearchBar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import type { Journey, SearchRequest, SearchResponse } from "./types/transit";
+import type { Journey, Leg, SearchRequest, SearchResponse } from "./types/transit";
 
-type TabKey = "all" | "split" | "trains" | "flights" | "buses";
+type WindowFilter = "all" | "split" | "trains" | "flights" | "buses";
+
+interface ModeWindowConfig {
+  key: Exclude<WindowFilter, "all">;
+  title: string;
+  subtitle: string;
+  emptyText: string;
+  journeys: Journey[];
+}
 
 function PlannerDashboard() {
   const { displayName, isGuest, signOut } = useAuth();
@@ -14,7 +23,8 @@ function PlannerDashboard() {
 
   const [activeRequest, setActiveRequest] = useState<SearchRequest | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<TabKey>("all");
+  const [windowFilter, setWindowFilter] = useState<WindowFilter>("all");
+  const [reportLeg, setReportLeg] = useState<Leg | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +44,6 @@ function PlannerDashboard() {
       }
       const data: SearchResponse = await res.json();
       setSearchResult(data);
-      setActiveTab("all");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch routes");
     } finally {
@@ -42,21 +51,43 @@ function PlannerDashboard() {
     }
   };
 
-  const tabJourneys: Record<TabKey, Journey[]> = {
-    all: searchResult?.all_options ?? [],
-    split: searchResult?.split_journeys ?? [],
-    trains: searchResult?.trains ?? [],
-    flights: searchResult?.flights ?? [],
-    buses: searchResult?.buses ?? [],
-  };
+  const modeWindows: ModeWindowConfig[] = searchResult
+    ? [
+        {
+          key: "split",
+          title: "Split Journeys",
+          subtitle: "Multimodal & hub-transfer combinations",
+          emptyText: `No split journeys found for ${searchResult.origin} → ${searchResult.destination}.`,
+          journeys: searchResult.split_journeys,
+        },
+        {
+          key: "trains",
+          title: "Trains",
+          subtitle: "Direct & rail-only options",
+          emptyText: `No train routes found for ${searchResult.origin} → ${searchResult.destination}.`,
+          journeys: searchResult.trains,
+        },
+        {
+          key: "flights",
+          title: "Flights",
+          subtitle: "Air connections & airport hops",
+          emptyText: `No flight routes found for ${searchResult.origin} → ${searchResult.destination}.`,
+          journeys: searchResult.flights,
+        },
+        {
+          key: "buses",
+          title: "Buses",
+          subtitle: "Intercity & state-transport coaches",
+          emptyText: `No bus routes found for ${searchResult.origin} → ${searchResult.destination}.`,
+          journeys: searchResult.buses,
+        },
+      ]
+    : [];
 
-  const tabs: { key: TabKey; label: string; count: number }[] = [
-    { key: "all", label: "All Options", count: tabJourneys.all.length },
-    { key: "split", label: "Split Journeys", count: tabJourneys.split.length },
-    { key: "trains", label: "Trains", count: tabJourneys.trains.length },
-    { key: "flights", label: "Flights", count: tabJourneys.flights.length },
-    { key: "buses", label: "Buses", count: tabJourneys.buses.length },
-  ];
+  const visibleWindows =
+    windowFilter === "all"
+      ? modeWindows
+      : modeWindows.filter((w) => w.key === windowFilter);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -107,7 +138,7 @@ function PlannerDashboard() {
         />
 
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="space-y-4 lg:col-span-8">
+          <section className="space-y-6 lg:col-span-9">
             {error && (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
                 {error}
@@ -118,7 +149,7 @@ function PlannerDashboard() {
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
                 <h2 className="text-base font-bold text-slate-900">Ready to plan your split journey</h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Enter an origin, destination, travel date, and your hourly time value above to compare direct and split routes.
+                  Enter an origin, destination, travel date, and your hourly time value above to compare direct and split routes side-by-side.
                 </p>
               </div>
             )}
@@ -130,37 +161,88 @@ function PlannerDashboard() {
                     <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-indigo-700">
                       Recommended Best Route
                     </h2>
-                    <JourneyCard journey={searchResult.best_route} highlight />
+                    <JourneyCard
+                      journey={searchResult.best_route}
+                      highlight
+                      onReportFare={(leg) => setReportLeg(leg)}
+                    />
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-2 border-b border-slate-200 pt-2 pb-3">
-                  {tabs.map((tab) => (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Mode Comparison Windows</h2>
+                    <p className="text-xs text-slate-500">
+                      Compare Split Journeys, Trains, Flights, and Buses side-by-side
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
                     <button
-                      key={tab.key}
                       type="button"
-                      onClick={() => setActiveTab(tab.key)}
-                      className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
-                        activeTab === tab.key
+                      onClick={() => setWindowFilter("all")}
+                      className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                        windowFilter === "all"
                           ? "bg-slate-900 text-white"
-                          : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                          : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                       }`}
                     >
-                      {tab.label} ({tab.count})
+                      All Side-by-Side
                     </button>
-                  ))}
+                    {modeWindows.map((win) => (
+                      <button
+                        key={win.key}
+                        type="button"
+                        onClick={() => setWindowFilter(win.key)}
+                        className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                          windowFilter === win.key
+                            ? "bg-slate-900 text-white"
+                            : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {win.title} ({win.journeys.length})
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="space-y-4">
-                  {tabJourneys[activeTab].length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
-                      No journeys found in this category for {searchResult.origin} → {searchResult.destination}.
-                    </div>
-                  ) : (
-                    tabJourneys[activeTab].map((journey) => (
-                      <JourneyCard key={journey.journey_id} journey={journey} />
-                    ))
-                  )}
+                <div
+                  className={`grid grid-cols-1 gap-5 ${
+                    windowFilter === "all" ? "xl:grid-cols-2" : ""
+                  }`}
+                >
+                  {visibleWindows.map((win) => (
+                    <section
+                      key={win.key}
+                      className="flex flex-col rounded-2xl border border-slate-200 bg-slate-100/60 p-4"
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900">{win.title}</h3>
+                          <p className="text-xs text-slate-600">{win.subtitle}</p>
+                        </div>
+                        <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-bold text-slate-800">
+                          {win.journeys.length}
+                        </span>
+                      </div>
+
+                      {win.journeys.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-600">
+                          {win.emptyText}
+                        </div>
+                      ) : (
+                        <div className="space-y-3.5">
+                          {win.journeys.map((journey) => (
+                            <JourneyCard
+                              key={`${win.key}-${journey.journey_id}`}
+                              journey={journey}
+                              onReportFare={(leg) => setReportLeg(leg)}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  ))}
                 </div>
 
                 <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
@@ -170,7 +252,7 @@ function PlannerDashboard() {
             )}
           </section>
 
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-3">
             <SavedRoutesPanel
               activeSearch={activeRequest}
               bestFareInr={searchResult?.best_route?.total_fare_inr ?? null}
@@ -182,6 +264,15 @@ function PlannerDashboard() {
       </main>
 
       <LoginModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
+      <CrowdFareModal
+        leg={reportLeg}
+        onClose={() => setReportLeg(null)}
+        onSubmitted={() => {
+          if (activeRequest) {
+            void runSearch(activeRequest);
+          }
+        }}
+      />
     </div>
   );
 }

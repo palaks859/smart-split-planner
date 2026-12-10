@@ -113,6 +113,29 @@ class SavedRouteOut(BaseModel):
     created_at_ist: str
 
 
+@app.get("/api/stops/coords")
+def list_stop_coordinates() -> Dict[str, Dict[str, Any]]:
+    with sqlite3.connect(DEFAULT_DB_PATH) as conn:
+        rows = conn.execute(
+            """
+            SELECT s.stop_code, s.stop_name, s.mode, s.lat, s.lon, p.name AS city
+            FROM stops s
+            JOIN places p ON s.place_id = p.place_id
+            """
+        ).fetchall()
+    return {
+        r[0]: {
+            "stop_code": r[0],
+            "stop_name": r[1],
+            "mode": r[2],
+            "lat": r[3],
+            "lon": r[4],
+            "city": r[5],
+        }
+        for r in rows
+    }
+
+
 @app.get("/api/health")
 def health_check() -> dict:
     with sqlite3.connect(DEFAULT_DB_PATH) as conn:

@@ -100,3 +100,10 @@ def test_saved_routes_crud_lifecycle() -> None:
     deleted = client.delete(f"/api/saved-routes/{route_id}", params={"user_id": user_id})
     assert deleted.status_code == 200
     assert client.get("/api/saved-routes", params={"user_id": user_id}).json() == []
+
+def test_stop_coordinates_endpoint() -> None:
+    resp = client.get("/api/stops/coords")
+    assert resp.status_code == 200
+    coords = resp.json()
+    assert "BPL" in coords and "MAS" in coords
+    assert isinstance(coords["BPL"]["lat"], float)

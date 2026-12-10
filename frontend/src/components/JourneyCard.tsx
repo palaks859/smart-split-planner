@@ -1,4 +1,5 @@
 import type { Journey, Leg } from "../types/transit";
+import { DropPointCard } from "./DropPointCard";
 
 function formatDuration(mins: number): string {
   const h = Math.floor(mins / 60);
@@ -17,10 +18,68 @@ function formatTimeIST(iso: string): string {
   });
 }
 
-function modeIcon(mode: Leg["mode"]): string {
-  if (mode === "flight") return "/icons/plane.svg";
-  if (mode === "bus") return "/icons/bus.svg";
-  return "/icons/train.svg";
+function ModeVectorIcon({ mode }: { mode: Leg["mode"] }) {
+  if (mode === "flight") {
+    return (
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700"
+        title="Flight"
+      >
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"
+          />
+        </svg>
+      </span>
+    );
+  }
+
+  if (mode === "bus") {
+    return (
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700"
+        title="Bus"
+      >
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="4" y="3" width="16" height="14" rx="2.5" />
+          <path strokeLinecap="round" d="M4 11h16M8 17v2M16 17v2" />
+          <circle cx="8" cy="14" r="1" fill="currentColor" />
+          <circle cx="16" cy="14" r="1" fill="currentColor" />
+        </svg>
+      </span>
+    );
+  }
+
+  if (mode === "road_drop") {
+    return (
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-purple-200 bg-purple-50 text-purple-700"
+        title="Last-mile Road Drop"
+      >
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l2-5h10l2 5v5a1 1 0 01-1 1h-1a1 1 0 01-1-1v-1H8v1a1 1 0 01-1 1H6a1 1 0 01-1-1v-5z" />
+          <circle cx="7.5" cy="14.5" r="1" fill="currentColor" />
+          <circle cx="16.5" cy="14.5" r="1" fill="currentColor" />
+        </svg>
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700"
+      title="Train"
+    >
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <rect x="5" y="3" width="14" height="14" rx="3" />
+        <path strokeLinecap="round" d="M5 10h14M8 20l2-3M16 20l-2-3M9 6h6" />
+        <circle cx="8.5" cy="13.5" r="1" fill="currentColor" />
+        <circle cx="15.5" cy="13.5" r="1" fill="currentColor" />
+      </svg>
+    </span>
+  );
 }
 
 function freshnessStyle(freshness: Leg["freshness"]): string {
@@ -36,10 +95,16 @@ function freshnessStyle(freshness: Leg["freshness"]): string {
   }
 }
 
-export function JourneyCard({ journey, highlight = false }: { journey: Journey; highlight?: boolean }) {
+interface JourneyCardProps {
+  journey: Journey;
+  highlight?: boolean;
+  onReportFare?: (leg: Leg) => void;
+}
+
+export function JourneyCard({ journey, highlight = false, onReportFare }: JourneyCardProps) {
   return (
     <article
-      className={`rounded-2xl border bg-white p-5 shadow-sm transition ${
+      className={`rounded-2xl border bg-white p-4 shadow-sm transition sm:p-5 ${
         highlight ? "border-indigo-300 ring-1 ring-indigo-200" : "border-slate-200"
       }`}
     >
@@ -50,7 +115,7 @@ export function JourneyCard({ journey, highlight = false }: { journey: Journey; 
           </span>
           {journey.is_split ? (
             <span className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">
-              Split Journey ({journey.legs.length} legs)
+              Split ({journey.legs.length} legs)
             </span>
           ) : (
             <span className="rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
@@ -58,26 +123,26 @@ export function JourneyCard({ journey, highlight = false }: { journey: Journey; 
             </span>
           )}
           <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600">
-            Coverage: {journey.coverage_tag}
+            {journey.coverage_tag}
           </span>
         </div>
 
         <div className="text-right">
-          <p className="text-xl font-extrabold text-slate-900">
+          <p className="text-lg font-extrabold text-slate-900 sm:text-xl">
             ₹{journey.total_fare_inr.toLocaleString("en-IN")}
           </p>
           <p className="text-xs font-medium text-slate-600">
-            Total {formatDuration(journey.total_duration_mins)} · Score ₹{Math.round(journey.weighted_cost_score)}
+            {formatDuration(journey.total_duration_mins)} · Score ₹{Math.round(journey.weighted_cost_score)}
           </p>
         </div>
       </div>
 
       <div className="mt-4 space-y-3">
         {journey.legs.map((leg, idx) => (
-          <div key={leg.leg_id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <img src={modeIcon(leg.mode)} alt={leg.mode} className="h-5 w-5 opacity-85" />
+          <div key={leg.leg_id} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+            <div className="flex flex-wrap items-start justify-between gap-2.5">
+              <div className="flex items-start gap-2.5">
+                <ModeVectorIcon mode={leg.mode} />
                 <div>
                   <p className="text-sm font-bold text-slate-900">
                     {leg.origin_city} ({leg.origin_code}) → {leg.dest_city} ({leg.dest_code})
@@ -119,14 +184,25 @@ export function JourneyCard({ journey, highlight = false }: { journey: Journey; 
                 ))}
               </div>
 
-              <a
-                href={leg.booking_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs font-semibold text-indigo-700 hover:underline"
-              >
-                Check operator →
-              </a>
+              <div className="flex items-center gap-3">
+                {onReportFare && leg.mode !== "road_drop" && (
+                  <button
+                    type="button"
+                    onClick={() => onReportFare(leg)}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800"
+                  >
+                    Report Fare
+                  </button>
+                )}
+                <a
+                  href={leg.booking_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-semibold text-indigo-700 hover:underline"
+                >
+                  Check operator →
+                </a>
+              </div>
             </div>
 
             {journey.layovers[idx] && (
@@ -140,14 +216,7 @@ export function JourneyCard({ journey, highlight = false }: { journey: Journey; 
         ))}
       </div>
 
-      {journey.drop_point && (
-        <div className="mt-3 rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs text-purple-900">
-          Nearest-hub road drop from <span className="font-semibold">{journey.drop_point.drop_hub_city}</span> to{" "}
-          <span className="font-semibold">{journey.drop_point.destination_place}</span> (~
-          {journey.drop_point.road_distance_km} km, ~{journey.drop_point.estimated_drive_mins} mins, est. ₹
-          {journey.drop_point.estimated_fare_inr}). {journey.drop_point.disclaimer}
-        </div>
-      )}
+      {journey.drop_point && <DropPointCard dropPoint={journey.drop_point} />}
     </article>
   );
 }
