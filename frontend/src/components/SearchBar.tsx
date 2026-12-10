@@ -12,12 +12,14 @@ interface SearchBarProps {
   initialOrigin?: string;
   initialDestination?: string;
   initialDate?: string;
-  initialTimeValue?: number; initialValueOfHour?: number;
+  initialTimeValue?: number;
+  initialValueOfHour?: number;
   loading: boolean;
   onSearch: (params: {
     origin: string;
     destination: string;
-    travel_date: string; value_of_hour_inr: number;
+    travel_date: string;
+    value_of_hour_inr: number;
   }) => void;
 }
 
@@ -25,21 +27,23 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   initialOrigin = "",
   initialDestination = "",
   initialDate = "2026-12-20",
-  initialTimeValue, initialValueOfHour,
+  initialTimeValue,
+  initialValueOfHour,
   loading,
   onSearch,
 }) => {
   const [origin, setOrigin] = useState(initialOrigin);
   const [destination, setDestination] = useState(initialDestination);
   const [travelDate, setTravelDate] = useState(initialDate);
-  const resolvedInitialTime = initialValueOfHour ?? initialTimeValue ?? 100; const [timeValue, setTimeValue] = useState(resolvedInitialTime);
+  const [timeValue, setTimeValue] = useState(initialValueOfHour ?? initialTimeValue ?? 100);
   const [places, setPlaces] = useState<PlaceOption[]>([]);
 
   useEffect(() => {
     setOrigin(initialOrigin);
     setDestination(initialDestination);
     setTravelDate(initialDate);
-    setTimeValue(initialValueOfHour ?? initialTimeValue ?? 100); }, [initialOrigin, initialDestination, initialDate, initialTimeValue, initialValueOfHour]);
+    setTimeValue(initialValueOfHour ?? initialTimeValue ?? 100);
+  }, [initialOrigin, initialDestination, initialDate, initialTimeValue, initialValueOfHour]);
 
   useEffect(() => {
     fetch("/api/places")
@@ -59,7 +63,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     onSearch({
       origin: origin.trim(),
       destination: destination.trim(),
-      travel_date: travelDate, value_of_hour_inr: timeValue,
+      travel_date: travelDate,
+      value_of_hour_inr: timeValue,
     });
   };
 
@@ -90,7 +95,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           title="Swap Origin and Destination"
           className="flex h-10 w-10 items-center justify-center self-end rounded-xl border border-slate-300 bg-slate-50 text-base font-bold text-slate-800 hover:bg-slate-100"
         >
-          Ã¢â€¡â€ž
+          {"\u21C4"}
         </button>
 
         <div>
@@ -137,7 +142,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               TIME VALUE (V)
             </span>
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-900">
-              Ã¢â€šÂ¹{timeValue}/hr
+              {"\u20B9"}{timeValue}/hr
             </span>
           </div>
           <input
@@ -150,9 +155,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-indigo-600"
           />
           <div className="mt-1 flex justify-between text-[11px] font-medium text-slate-600">
-            <span>Ã¢â€šÂ¹0/hr (Cheapest)</span>
-            <span>Ã¢â€šÂ¹500/hr (Balanced)</span>
-            <span>Ã¢â€šÂ¹1000/hr (Fastest)</span>
+            <span>{"\u20B9"}0/hr (Cheapest)</span>
+            <span>{"\u20B9"}500/hr (Balanced)</span>
+            <span>{"\u20B9"}1000/hr (Fastest)</span>
           </div>
         </div>
 

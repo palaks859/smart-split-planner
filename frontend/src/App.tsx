@@ -136,8 +136,8 @@ function PlannerDashboard() {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <SearchBar
-          initialOrigin={activeRequest?.origin ?? "Bhopal"}
-          initialDestination={activeRequest?.destination ?? "Chennai"}
+          initialOrigin={activeRequest?.origin ?? ""}
+          initialDestination={activeRequest?.destination ?? ""}
           initialDate={activeRequest?.travel_date ?? "2026-12-20"}
           initialValueOfHour={activeRequest?.value_of_hour_inr ?? 100}
           loading={loading}
