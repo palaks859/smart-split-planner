@@ -17,8 +17,7 @@ interface SearchBarProps {
   onSearch: (params: {
     origin: string;
     destination: string;
-    travelDate: string;
-    valueOfHourInr: number;
+    travel_date: string; value_of_hour_inr: number;
   }) => void;
 }
 
@@ -61,8 +60,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     onSearch({
       origin: origin.trim(),
       destination: destination.trim(),
-      travelDate,
-      valueOfHourInr: timeValue,
+      travel_date: travelDate, value_of_hour_inr: timeValue,
     });
   };
 
@@ -93,7 +91,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           title="Swap Origin and Destination"
           className="flex h-10 w-10 items-center justify-center self-end rounded-xl border border-slate-300 bg-slate-50 text-base font-bold text-slate-800 hover:bg-slate-100"
         >
-          ⇄
+          â‡„
         </button>
 
         <div>
@@ -140,7 +138,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               TIME VALUE (V)
             </span>
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-900">
-              ₹{timeValue}/hr
+              â‚¹{timeValue}/hr
             </span>
           </div>
           <input
@@ -153,9 +151,9 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-indigo-600"
           />
           <div className="mt-1 flex justify-between text-[11px] font-medium text-slate-600">
-            <span>₹0/hr (Cheapest)</span>
-            <span>₹500/hr (Balanced)</span>
-            <span>₹1000/hr (Fastest)</span>
+            <span>â‚¹0/hr (Cheapest)</span>
+            <span>â‚¹500/hr (Balanced)</span>
+            <span>â‚¹1000/hr (Fastest)</span>
           </div>
         </div>
 
