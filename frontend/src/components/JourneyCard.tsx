@@ -98,14 +98,26 @@ function freshnessStyle(freshness: Leg["freshness"]): string {
 interface JourneyCardProps {
   journey: Journey;
   highlight?: boolean;
+  isSelectedOnMap?: boolean;
+  onSelectMap?: (journey: Journey) => void;
   onReportFare?: (leg: Leg) => void;
 }
 
-export function JourneyCard({ journey, highlight = false, onReportFare }: JourneyCardProps) {
+export function JourneyCard({
+  journey,
+  highlight = false,
+  isSelectedOnMap = false,
+  onSelectMap,
+  onReportFare,
+}: JourneyCardProps) {
   return (
     <article
       className={`rounded-2xl border bg-white p-4 shadow-sm transition sm:p-5 ${
-        highlight ? "border-indigo-300 ring-1 ring-indigo-200" : "border-slate-200"
+        isSelectedOnMap
+          ? "border-indigo-500 ring-2 ring-indigo-200"
+          : highlight
+            ? "border-indigo-300 ring-1 ring-indigo-200"
+            : "border-slate-200"
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -125,6 +137,19 @@ export function JourneyCard({ journey, highlight = false, onReportFare }: Journe
           <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600">
             {journey.coverage_tag}
           </span>
+          {onSelectMap && (
+            <button
+              type="button"
+              onClick={() => onSelectMap(journey)}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                isSelectedOnMap
+                  ? "border-indigo-600 bg-indigo-600 text-white"
+                  : "border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800"
+              }`}
+            >
+              {isSelectedOnMap ? "Viewing on Map" : "View on Map"}
+            </button>
+          )}
         </div>
 
         <div className="text-right">

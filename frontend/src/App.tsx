@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CrowdFareModal } from "./components/CrowdFareModal";
 import { JourneyCard } from "./components/JourneyCard";
 import { LoginModal } from "./components/LoginModal";
+import { RouteMapPanel } from "./components/RouteMapPanel";
 import { SavedRoutesPanel } from "./components/SavedRoutesPanel";
 import { SearchBar } from "./components/SearchBar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -23,6 +24,7 @@ function PlannerDashboard() {
 
   const [activeRequest, setActiveRequest] = useState<SearchRequest | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
+  const [selectedMapJourney, setSelectedMapJourney] = useState<Journey | null>(null);
   const [windowFilter, setWindowFilter] = useState<WindowFilter>("all");
   const [reportLeg, setReportLeg] = useState<Leg | null>(null);
   const [loading, setLoading] = useState(false);
@@ -44,6 +46,7 @@ function PlannerDashboard() {
       }
       const data: SearchResponse = await res.json();
       setSearchResult(data);
+      setSelectedMapJourney(data.best_route ?? data.all_options[0] ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch routes");
     } finally {
@@ -156,18 +159,29 @@ function PlannerDashboard() {
 
             {searchResult && (
               <>
-                {searchResult.best_route && (
-                  <div>
-                    <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-indigo-700">
-                      Recommended Best Route
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-start">
+                  {searchResult.best_route && (
+                    <div className="xl:col-span-6">
+                      <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-indigo-700">
+                        Recommended Best Route
+                      </h2>
+                      <JourneyCard
+                        journey={searchResult.best_route}
+                        highlight
+                        isSelectedOnMap={selectedMapJourney?.journey_id === searchResult.best_route.journey_id}
+                        onSelectMap={(j) => setSelectedMapJourney(j)}
+                        onReportFare={(leg) => setReportLeg(leg)}
+                      />
+                    </div>
+                  )}
+
+                  <div className={searchResult.best_route ? "xl:col-span-6" : "xl:col-span-12"}>
+                    <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
+                      Interactive Corridor Map
                     </h2>
-                    <JourneyCard
-                      journey={searchResult.best_route}
-                      highlight
-                      onReportFare={(leg) => setReportLeg(leg)}
-                    />
+                    <RouteMapPanel journey={selectedMapJourney ?? searchResult.best_route} />
                   </div>
-                )}
+                </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
                   <div>
@@ -236,6 +250,8 @@ function PlannerDashboard() {
                             <JourneyCard
                               key={`${win.key}-${journey.journey_id}`}
                               journey={journey}
+                              isSelectedOnMap={selectedMapJourney?.journey_id === journey.journey_id}
+                              onSelectMap={(j) => setSelectedMapJourney(j)}
                               onReportFare={(leg) => setReportLeg(leg)}
                             />
                           ))}

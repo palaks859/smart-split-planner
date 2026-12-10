@@ -1,179 +1,171 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import type { Session, User } from "@supabase/supabase-js";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
-const GUEST_ID_STORAGE_KEY = "ssp_guest_user_id";
+const GUEST_STORAGE_KEY = "ssp_guest_user_id";
+const LOCAL_USERS_KEY = "ssp_local_users";
+const ACTIVE_LOCAL_USER_KEY = "ssp_active_local_user";
 
 function getOrCreateGuestId(): string {
-  const existing = localStorage.getItem(GUEST_ID_STORAGE_KEY);
-  if (existing) {
-    return existing;
-  }
-  const generated =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? `guest-${crypto.randomUUID()}`
-      : `guest-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  localStorage.setItem(GUEST_ID_STORAGE_KEY, generated);
+  const existing = localStorage.getItem(GUEST_STORAGE_KEY);
+  if (existing && existing.length >= 4) return existing;
+  const generated = `guest-${Math.random().toString(36).slice(2, 8)}`;
+  localStorage.setItem(GUEST_STORAGE_KEY, generated);
   return generated;
 }
 
-export interface AuthContextValue {
+interface LocalAccount {
+  id: string;
+  email: string;
+  password: string;
+}
+
+interface AuthContextValue {
   user: User | null;
-  session: Session | null;
   userId: string;
-  displayName: string;
+  userEmail: string | null;
   isGuest: boolean;
-  isSupabaseConfigured: boolean;
+  isConfigured: boolean;
   loading: boolean;
-  signInWithEmail: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUpWithEmail: (email: string, password: string) => Promise<{ error: string | null; needsConfirmation: boolean }>;
-  signInWithGoogle: () => Promise<{ error: string | null }>;
+  signInWithEmail: (email: string, password: string) => Promise<string | null>;
+  signUpWithEmail: (email: string, password: string) => Promise<string | null>;
+  signInWithGoogle: () => Promise<string | null>;
   continueAsGuest: () => void;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [localUser, setLocalUser] = useState<{ id: string; email: string } | null>(() => {
+    try {
+      const raw = localStorage.getItem(ACTIVE_LOCAL_USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [guestId] = useState<string>(() => getOrCreateGuestId());
-  const [session, setSession] = useState<Session | null>(null);
-  const [isGuest, setIsGuest] = useState<boolean>(() => !isSupabaseConfigured);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
 
   useEffect(() => {
     if (!supabase) {
-      setIsGuest(true);
       setLoading(false);
       return;
     }
-
-    let active = true;
     supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setSession(data.session ?? null);
-      if (data.session) {
-        setIsGuest(false);
-      } else {
-        // Default to guest mode so search and saved routes are never blocked
-        setIsGuest(true);
-      }
+      setUser(data.session?.user ?? null);
       setLoading(false);
     });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      if (nextSession) {
-        setIsGuest(false);
-      }
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setLoading(false);
     });
+    return () => listener.subscription.unsubscribe();
+  }, []);
 
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
+  const signInWithEmail = async (email: string, password: string): Promise<string | null> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || password.length < 4) {
+      return "Enter a valid email and a password of at least 4 characters.";
+    }
+    if (supabase) {
+      const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+      return error ? error.message : null;
+    }
+    const raw = localStorage.getItem(LOCAL_USERS_KEY);
+    const accounts: LocalAccount[] = raw ? JSON.parse(raw) : [];
+    const match = accounts.find((a) => a.email === cleanEmail);
+    if (!match) {
+      return "No account found with that email. Click 'Create an account' below to register.";
+    }
+    if (match.password !== password) {
+      return "Incorrect password.";
+    }
+    const active = { id: match.id, email: match.email };
+    localStorage.setItem(ACTIVE_LOCAL_USER_KEY, JSON.stringify(active));
+    setLocalUser(active);
+    return null;
+  };
+
+  const signUpWithEmail = async (email: string, password: string): Promise<string | null> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || password.length < 4) {
+      return "Enter a valid email and a password of at least 4 characters.";
+    }
+    if (supabase) {
+      const { error } = await supabase.auth.signUp({ email: cleanEmail, password });
+      return error ? error.message : null;
+    }
+    const raw = localStorage.getItem(LOCAL_USERS_KEY);
+    const accounts: LocalAccount[] = raw ? JSON.parse(raw) : [];
+    if (accounts.some((a) => a.email === cleanEmail)) {
+      return "An account with this email already exists. Switch to Sign in.";
+    }
+    const newAcct: LocalAccount = {
+      id: `user-${cleanEmail.replace(/[^a-z0-9]/g, "-")}`,
+      email: cleanEmail,
+      password,
     };
-  }, []);
+    accounts.push(newAcct);
+    localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(accounts));
+    const active = { id: newAcct.id, email: newAcct.email };
+    localStorage.setItem(ACTIVE_LOCAL_USER_KEY, JSON.stringify(active));
+    setLocalUser(active);
+    return null;
+  };
 
-  const signInWithEmail = useCallback(async (email: string, password: string) => {
+  const signInWithGoogle = async (): Promise<string | null> => {
     if (!supabase) {
-      return { error: "Supabase is not configured. Use Continue as Guest." };
-    }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (!error) {
-      setIsGuest(false);
-    }
-    return { error: error?.message ?? null };
-  }, []);
-
-  const signUpWithEmail = useCallback(async (email: string, password: string) => {
-    if (!supabase) {
-      return { error: "Supabase is not configured. Use Continue as Guest.", needsConfirmation: false };
-    }
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (!error && data.session) {
-      setIsGuest(false);
-    }
-    return {
-      error: error?.message ?? null,
-      needsConfirmation: Boolean(!error && !data.session),
-    };
-  }, []);
-
-  const signInWithGoogle = useCallback(async () => {
-    if (!supabase) {
-      return { error: "Supabase is not configured. Use Continue as Guest." };
+      return "Google OAuth requires VITE_SUPABASE_URL in frontend/.env — use Email Sign-In or Guest mode right now.";
     }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: {
-        redirectTo: window.location.origin,
-      },
+      options: { redirectTo: window.location.origin },
     });
-    return { error: error?.message ?? null };
-  }, []);
+    return error ? error.message : null;
+  };
 
-  const continueAsGuest = useCallback(() => {
-    setIsGuest(true);
-  }, []);
+  const continueAsGuest = () => {
+    localStorage.removeItem(ACTIVE_LOCAL_USER_KEY);
+    setLocalUser(null);
+  };
 
-  const signOut = useCallback(async () => {
-    if (supabase && session) {
-      await supabase.auth.signOut();
-    }
-    setSession(null);
-    setIsGuest(true);
-  }, [session]);
+  const signOut = async () => {
+    if (supabase) await supabase.auth.signOut();
+    localStorage.removeItem(ACTIVE_LOCAL_USER_KEY);
+    setUser(null);
+    setLocalUser(null);
+  };
 
-  const user = session?.user ?? null;
-  const userId = user?.id ?? guestId;
-  const displayName =
-    user?.user_metadata?.full_name ??
-    user?.email ??
-    (isGuest ? `Guest (${guestId.slice(0, 12)})` : "Guest");
+  const activeUserId = user?.id ?? localUser?.id ?? guestId;
+  const activeEmail = user?.email ?? localUser?.email ?? null;
+  const isGuest = !user && !localUser;
 
-  const value = useMemo<AuthContextValue>(
-    () => ({
-      user,
-      session,
-      userId,
-      displayName,
-      isGuest: !user,
-      isSupabaseConfigured,
-      loading,
-      signInWithEmail,
-      signUpWithEmail,
-      signInWithGoogle,
-      continueAsGuest,
-      signOut,
-    }),
-    [
-      user,
-      session,
-      userId,
-      displayName,
-      loading,
-      signInWithEmail,
-      signUpWithEmail,
-      signInWithGoogle,
-      continueAsGuest,
-      signOut,
-    ]
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        userId: activeUserId,
+        userEmail: activeEmail,
+        isGuest,
+        isConfigured: true,
+        loading,
+        signInWithEmail,
+        signUpWithEmail,
+        signInWithGoogle,
+        continueAsGuest,
+        signOut,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
+};
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error("useAuth must be used inside an AuthProvider");
-  }
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
 }
