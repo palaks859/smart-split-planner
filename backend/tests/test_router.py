@@ -35,6 +35,6 @@ def test_nearest_drop_fallback_for_banda_via_jhansi() -> None:
     assert len(results) >= 1
     best = results[0]
     assert best.drop_point is not None
-    assert best.drop_point.hub_city == "Jhansi"
+    assert best.drop_point.drop_hub_city == "Jhansi"
     assert best.drop_point.road_distance_km == 192.0
     assert best.legs[-1].mode == "road_drop"
