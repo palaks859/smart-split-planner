@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 interface PlaceOption {
   place_id: string;
@@ -37,6 +37,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [travelDate, setTravelDate] = useState(initialDate);
   const [timeValue, setTimeValue] = useState(initialValueOfHour ?? initialTimeValue ?? 100);
   const [places, setPlaces] = useState<PlaceOption[]>([]);
+  const [activeField, setActiveField] = useState<"origin" | "destination" | null>(null);
+  const wrapperRef = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
     setOrigin(initialOrigin);
@@ -48,18 +50,55 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   useEffect(() => {
     fetch("/api/places")
       .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setPlaces(data))
+      .then((data: PlaceOption[]) => {
+        const seen = new Set<string>();
+        const unique: PlaceOption[] = [];
+        for (const item of data) {
+          const key = item.name.trim().toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            unique.push(item);
+          }
+        }
+        unique.sort((a, b) => a.name.localeCompare(b.name));
+        setPlaces(unique);
+      })
       .catch(() => setPlaces([]));
   }, []);
+
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setActiveField(null);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  const filterSuggestions = (query: string): PlaceOption[] => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const startsWith = places.filter((p) => p.name.toLowerCase().startsWith(q));
+    const contains = places.filter(
+      (p) => !p.name.toLowerCase().startsWith(q) && p.name.toLowerCase().includes(q)
+    );
+    return [...startsWith, ...contains].slice(0, 8);
+  };
+
+  const originSuggestions = useMemo(() => filterSuggestions(origin), [origin, places]);
+  const destSuggestions = useMemo(() => filterSuggestions(destination), [destination, places]);
 
   const handleSwap = () => {
     setOrigin(destination);
     setDestination(origin);
+    setActiveField(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!origin.trim() || !destination.trim()) return;
+    setActiveField(null);
     onSearch({
       origin: origin.trim(),
       destination: destination.trim(),
@@ -70,23 +109,48 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
   return (
     <form
+      ref={wrapperRef}
       onSubmit={handleSubmit}
       className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
     >
       <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_auto_1fr_210px]">
-        <div>
+        <div className="relative">
           <label className="block text-xs font-bold tracking-wider text-slate-800 uppercase">
             ORIGIN
           </label>
           <input
             type="text"
-            list="ssp-places-list"
+            autoComplete="off"
             required
             value={origin}
-            onChange={(e) => setOrigin(e.target.value)}
+            onFocus={() => setActiveField("origin")}
+            onChange={(e) => {
+              setOrigin(e.target.value);
+              setActiveField("origin");
+            }}
             placeholder="Origin"
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 placeholder:font-medium placeholder:text-slate-700 focus:border-indigo-600 focus:outline-none"
           />
+          {activeField === "origin" && originSuggestions.length > 0 && (
+            <ul className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+              {originSuggestions.map((p) => (
+                <li key={p.place_id}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setOrigin(p.name);
+                      setActiveField(null);
+                    }}
+                    className="flex w-full items-center justify-between px-3.5 py-2 text-left text-sm hover:bg-indigo-50"
+                  >
+                    <span className="font-semibold text-slate-900">{p.name}</span>
+                    <span className="text-xs text-slate-500">{p.state}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <button
@@ -98,19 +162,43 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           {"\u21C4"}
         </button>
 
-        <div>
+        <div className="relative">
           <label className="block text-xs font-bold tracking-wider text-slate-800 uppercase">
             DESTINATION
           </label>
           <input
             type="text"
-            list="ssp-places-list"
+            autoComplete="off"
             required
             value={destination}
-            onChange={(e) => setDestination(e.target.value)}
+            onFocus={() => setActiveField("destination")}
+            onChange={(e) => {
+              setDestination(e.target.value);
+              setActiveField("destination");
+            }}
             placeholder="Destination"
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 placeholder:font-medium placeholder:text-slate-700 focus:border-indigo-600 focus:outline-none"
           />
+          {activeField === "destination" && destSuggestions.length > 0 && (
+            <ul className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+              {destSuggestions.map((p) => (
+                <li key={p.place_id}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setDestination(p.name);
+                      setActiveField(null);
+                    }}
+                    className="flex w-full items-center justify-between px-3.5 py-2 text-left text-sm hover:bg-indigo-50"
+                  >
+                    <span className="font-semibold text-slate-900">{p.name}</span>
+                    <span className="text-xs text-slate-500">{p.state}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div>
@@ -126,14 +214,6 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           />
         </div>
       </div>
-
-      <datalist id="ssp-places-list">
-        {places.map((p) => (
-          <option key={p.place_id} value={p.name}>
-            {p.name}, {p.state}
-          </option>
-        ))}
-      </datalist>
 
       <div className="mt-5 flex flex-col justify-between gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
         <div className="flex-1 max-w-md">
