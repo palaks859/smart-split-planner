@@ -1,4 +1,4 @@
-# Smart Split-Journey Planner
+# Smart Split-Journey Planner(In Progress)
 
 An Indian multimodal transit planner that compares direct trains, flights, buses, and safe multi-city split journeys in **INR (₹)** and **IST** using a time-expanded routing engine.
 
