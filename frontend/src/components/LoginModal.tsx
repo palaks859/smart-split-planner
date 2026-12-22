@@ -49,9 +49,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, open, fullPage =
     <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xl">
       <div className="flex items-start justify-between">
         <div>
-          <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          <div className="flex items-center gap-2.5">
+            <img src="/logo.svg" alt="Smart Split logo" className="h-9 w-9 rounded-xl shadow-xs" />
+            <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
             Smart Split-Journey Planner
-          </span>
+            </span>
+          </div>
           <h2 className="mt-3 text-2xl font-bold text-slate-900">
             {mode === "signin" ? "Welcome back" : "Create your account"}
           </h2>

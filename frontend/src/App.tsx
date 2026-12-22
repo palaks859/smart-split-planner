@@ -23,12 +23,19 @@ function PlannerDashboard() {
   const [loginOpen, setLoginOpen] = useState(false);
 
   const [activeRequest, setActiveRequest] = useState<SearchRequest | null>(null);
+  const mapSectionRef = useRef<HTMLDivElement | null>(null);
+  const [selectedJourney, setSelectedJourney] = useState<Journey | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [selectedMapJourney, setSelectedMapJourney] = useState<Journey | null>(null);
   const [windowFilter, setWindowFilter] = useState<WindowFilter>("all");
   const [reportLeg, setReportLeg] = useState<Leg | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleViewOnMap = (journey: Journey) => {
+    setSelectedJourney(journey);
+    mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   const runSearch = async (req: SearchRequest) => {
     setActiveRequest(req);
@@ -46,6 +53,7 @@ function PlannerDashboard() {
       }
       const data: SearchResponse = await res.json();
       setSearchResult(data);
+      setSelectedJourney(data.best_route ?? null);
       setSelectedMapJourney(data.best_route ?? data.all_options[0] ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch routes");
@@ -106,7 +114,9 @@ function PlannerDashboard() {
             </h1>
             <p className="text-xs font-medium text-slate-500">
               Multimodal Indian transit routing in INR &amp; IST
-            </p>
+              </p>
+            </div>
+          </div>
           </div>
 
           <div className="flex items-center gap-3">
