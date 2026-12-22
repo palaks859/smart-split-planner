@@ -108,23 +108,28 @@ function PlannerDashboard() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-              Smart Split-Journey Planner
-            </h1>
-            <p className="text-xs font-medium text-slate-500">
-              Multimodal Indian transit routing in INR &amp; IST
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.svg"
+              alt="Smart Split logo"
+              className="h-10 w-10 rounded-xl shadow-xs"
+            />
+            <div>
+              <h1 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                Smart Split-Journey Planner
+              </h1>
+              <p className="text-xs font-medium text-slate-500">
+                Multimodal Indian transit routing in INR &amp; IST
               </p>
             </div>
           </div>
-            </div>
-          </div>
-          </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 sm:inline-block">
-              {displayName}
-            </span>
+            {!isGuest && (
+              <span className="hidden rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 text-xs font-semibold text-indigo-800 sm:inline-block">
+                {displayName}
+              </span>
+            )}
             {isGuest ? (
               <button
                 type="button"
