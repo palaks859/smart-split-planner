@@ -32,11 +32,6 @@ function PlannerDashboard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleViewOnMap = (journey: Journey) => {
-    setSelectedJourney(journey);
-    mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-
   const runSearch = async (req: SearchRequest) => {
     setActiveRequest(req);
     setLoading(true);
