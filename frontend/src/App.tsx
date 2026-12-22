@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { CrowdFareModal } from "./components/CrowdFareModal";
 import { JourneyCard } from "./components/JourneyCard";
 import { LoginModal } from "./components/LoginModal";
@@ -253,7 +253,7 @@ function PlannerDashboard() {
                     <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
                       Interactive Corridor Map
                     </h2>
-                    <RouteMapPanel journey={selectedMapJourney ?? searchResult.best_route} />
+                    <div ref={mapSectionRef}><RouteMapPanel journey={selectedJourney ?? searchResult.best_route} /></div>
                   </div>
                 </div>
 
