@@ -153,11 +153,64 @@ function PlannerDashboard() {
             )}
 
             {!searchResult && !loading && !error && (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                <h2 className="text-base font-bold text-slate-900">Ready to plan your split journey</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Enter an origin, destination, travel date, and your hourly time value above to compare direct and split routes side-by-side.
-                </p>
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-4 shadow-xs">
+                    <p className="text-xs font-bold tracking-wider text-indigo-700 uppercase">National Mesh</p>
+                    <p className="mt-1 text-2xl font-extrabold text-slate-900">83 Cities</p>
+                    <p className="mt-0.5 text-xs text-slate-600">217 rail junctions, airports &amp; ISBTs</p>
+                  </div>
+                  <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-4 shadow-xs">
+                    <p className="text-xs font-bold tracking-wider text-sky-700 uppercase">Active Schedules</p>
+                    <p className="mt-1 text-2xl font-extrabold text-slate-900">2,006 Legs</p>
+                    <p className="mt-0.5 text-xs text-slate-600">Train + Flight + Volvo Bus combinations</p>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-xs">
+                    <p className="text-xs font-bold tracking-wider text-emerald-700 uppercase">Smart Last-Mile</p>
+                    <p className="mt-1 text-2xl font-extrabold text-slate-900">Hub Drop-Off</p>
+                    <p className="mt-0.5 text-xs text-slate-600">Nearest-junction road fallback included</p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">Popular Multimodal Split Corridors</h3>
+                    <p className="text-xs text-slate-600">Click any corridor below to test live split routing, layover buffers, and map visualization</p>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {[
+                      { from: "Bhopal", to: "Chennai", tag: "Bus + Train Split", note: "Save up to 60% vs direct flight via Hyderabad" },
+                      { from: "Jhansi", to: "Bhopal", tag: "Express Rail", note: "Direct Shatabdi & Punjab Mail corridor" },
+                      { from: "Bhopal", to: "Banda", tag: "Nearest-Hub Road Drop", note: "Train to Jhansi (VGLJ) + 192 km road drop" },
+                      { from: "Indore", to: "Bengaluru", tag: "Train + Flight Split", note: "Compare direct air vs hub-transfer options" },
+                    ].map((c) => (
+                      <button
+                        key={`${c.from}-${c.to}`}
+                        type="button"
+                        onClick={() =>
+                          runSearch({
+                            origin: c.from,
+                            destination: c.to,
+                            travel_date: "2026-12-20",
+                            value_of_hour_inr: 150,
+                          })
+                        }
+                        className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-left transition hover:border-indigo-400 hover:bg-indigo-50/50"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-slate-900 group-hover:text-indigo-700">
+                            {c.from} {"→"} {c.to}
+                          </span>
+                          <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
+                            {c.tag}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs text-slate-600">{c.note}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
