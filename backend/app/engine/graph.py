@@ -236,3 +236,100 @@ class TimeExpandedGraph:
                     )
                 )
         return edges
+
+    def query_direct_trains(
+        self,
+        origin_city: str,
+        dest_city: str,
+        travel_date: datetime,
+        window_days: int = 2,
+        limit: int = 25,
+    ) -> List[ScheduleEdge]:
+        """Query real direct trains from train_stops where origin appears before destination."""
+        o_key = origin_city.strip().lower()
+        d_key = dest_city.strip().lower()
+        o_stops = [s for s in self.city_to_stops.get(o_key, []) if self.stop_to_mode.get(s) == "rail"]
+        d_stops = [s for s in self.city_to_stops.get(d_key, []) if self.stop_to_mode.get(s) == "rail"]
+        if not o_stops or not d_stops:
+            return []
+
+        o_ph = ",".join("?" for _ in o_stops)
+        d_ph = ",".join("?" for _ in d_stops)
+        sql = f"""
+            SELECT t.train_no, t.name, t.train_type, t.has_3a, t.has_sl,
+                   a.station_code, a.dep_min, a.cum_km,
+                   b.station_code, b.arr_min, b.cum_km
+            FROM train_stops a
+            JOIN train_stops b
+              ON a.train_no = b.train_no AND a.seq < b.seq
+            JOIN trains t
+              ON t.train_no = a.train_no
+            WHERE a.station_code IN ({o_ph})
+              AND b.station_code IN ({d_ph})
+              AND a.dep_min IS NOT NULL
+              AND b.arr_min IS NOT NULL
+              AND b.arr_min > a.dep_min
+            ORDER BY (b.arr_min - a.dep_min) ASC
+            LIMIT ?
+        """
+        with sqlite3.connect(self.db_path) as conn:
+            has_table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='train_stops'"
+            ).fetchone()
+            if not has_table:
+                return []
+            rows = conn.execute(sql, (*o_stops, *d_stops, limit)).fetchall()
+
+        base_day = datetime(travel_date.year, travel_date.month, travel_date.day, tzinfo=IST)
+        edges: List[ScheduleEdge] = []
+        for day_idx in range(window_days):
+            service_day = base_day + timedelta(days=day_idx)
+            for (
+                tno, tname, ttype, has_3a, has_sl,
+                o_code, dep_min, o_km,
+                d_code, arr_min, d_km,
+            ) in rows:
+                dur = int(arr_min - dep_min)
+                if dur <= 0:
+                    continue
+                dist_km = max(10.0, float(d_km) - float(o_km))
+                dep_offset_m = int(dep_min) % 1440
+                dep_dt = service_day + timedelta(minutes=dep_offset_m)
+                arr_dt = dep_dt + timedelta(minutes=dur)
+
+                if has_3a:
+                    travel_class = "3A"
+                    fare = int(round((280 + dist_km * 1.15) / 10.0) * 10)
+                elif has_sl:
+                    travel_class = "SL"
+                    fare = int(round((140 + dist_km * 0.55) / 10.0) * 10)
+                else:
+                    travel_class = "2S"
+                    fare = int(round((60 + dist_km * 0.35) / 10.0) * 10)
+
+                if ttype and ttype.upper() in ("RAJ", "SHAT", "VANDE", "SF"):
+                    fare = int(round(fare * 1.15 / 10.0) * 10)
+
+                edges.append(
+                    ScheduleEdge(
+                        trip_id=f"REAL-TR-{tno}-{o_code}-{d_code}@D{day_idx}",
+                        mode="train",
+                        operator="IRCTC",
+                        bus_operator_type=None,
+                        service_number=f"{tno} {tname}",
+                        origin_code=o_code,
+                        origin_city=self.stop_to_city.get(o_code, origin_city),
+                        dest_code=d_code,
+                        dest_city=self.stop_to_city.get(d_code, dest_city),
+                        departure_ist=dep_dt,
+                        arrival_ist=arr_dt,
+                        duration_mins=dur,
+                        fare_inr=max(50, fare),
+                        travel_class=travel_class,
+                        quota="General",
+                        seat_status="CNF",
+                        freshness="scheduled",
+                        booking_url="https://www.irctc.co.in/",
+                    )
+                )
+        return edges

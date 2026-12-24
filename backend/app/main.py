@@ -19,7 +19,12 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "https://smart-split-planner.vercel.app",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -141,42 +146,83 @@ def health_check() -> dict:
     with sqlite3.connect(DEFAULT_DB_PATH) as conn:
         places_count = conn.execute("SELECT COUNT(*) FROM places").fetchone()[0]
         schedules_count = conn.execute("SELECT COUNT(*) FROM schedules").fetchone()[0]
-    return {"status": "ok", "places_loaded": places_count, "schedules_loaded": schedules_count}
+        has_trains = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='trains'"
+        ).fetchone()
+        trains_count = conn.execute("SELECT COUNT(*) FROM trains").fetchone()[0] if has_trains else 0
+        stops_count = conn.execute("SELECT COUNT(*) FROM train_stops").fetchone()[0] if has_trains else 0
+    return {
+        "status": "ok",
+        "places_loaded": places_count,
+        "schedules_loaded": schedules_count,
+        "trains_loaded": trains_count,
+        "train_stops_loaded": stops_count,
+    }
 
 
 @app.get("/api/places", response_model=List[PlaceSuggestion])
 def autocomplete_places(q: str = Query(default="", max_length=60)) -> List[PlaceSuggestion]:
-    term = f"%{q.strip().lower()}%"
+    raw_q = q.strip().lower()
+    term = f"%{raw_q}%"
+    prefix = f"{raw_q}%"
+
     with sqlite3.connect(DEFAULT_DB_PATH) as conn:
         rows = conn.execute(
             """
-            SELECT DISTINCT p.place_id, p.name, p.state, p.place_type, p.coverage
+            SELECT p.place_id, p.name, p.state, p.place_type, p.coverage,
+                   MAX(COALESCE(st.n_trains, 0)) AS score_trains
             FROM places p
             LEFT JOIN stops s ON p.place_id = s.place_id
-            WHERE LOWER(p.name) LIKE ? OR LOWER(COALESCE(s.stop_code, '')) LIKE ?
-            ORDER BY CASE p.coverage WHEN 'Full' THEN 1 WHEN 'Partial' THEN 2 ELSE 3 END, p.name
-            LIMIT 15
+            LEFT JOIN station_stats st ON s.stop_code = st.station_code
+            WHERE ? = ''
+               OR LOWER(p.name) LIKE ?
+               OR LOWER(COALESCE(s.stop_code, '')) LIKE ?
+               OR LOWER(COALESCE(s.stop_name, '')) LIKE ?
+            GROUP BY p.place_id, p.name, p.state, p.place_type, p.coverage
+            ORDER BY
+                CASE
+                    WHEN LOWER(COALESCE(s.stop_code, '')) = ? THEN 0
+                    WHEN LOWER(p.name) LIKE ? THEN 1
+                    ELSE 2
+                END,
+                CASE p.coverage WHEN 'Full' THEN 1 WHEN 'Partial' THEN 2 ELSE 3 END,
+                score_trains DESC,
+                p.name
+            LIMIT 40
             """,
-            (term, term),
+            (raw_q, term, term, term, raw_q, prefix),
         ).fetchall()
 
-        results: List[PlaceSuggestion] = []
-        for pid, name, state, ptype, cov in rows:
+        # Deduplicate places with identical city names (e.g. PL-JHANSI & PL-VGLJ)
+        seen_names: Dict[str, PlaceSuggestion] = {}
+        for pid, name, state, ptype, cov, _score in rows:
+            key = name.strip().lower()
             codes = [
                 r[0]
-                for r in conn.execute("SELECT stop_code FROM stops WHERE place_id = ? ORDER BY mode", (pid,))
-            ]
-            results.append(
-                PlaceSuggestion(
-                    place_id=pid,
-                    name=name,
-                    state=state,
-                    place_type=ptype,
-                    coverage=cov,
-                    codes=codes,
+                for r in conn.execute(
+                    "SELECT stop_code FROM stops WHERE place_id = ? ORDER BY mode, stop_code",
+                    (pid,),
                 )
+            ]
+            if key in seen_names:
+                existing = seen_names[key]
+                for c in codes:
+                    if c not in existing.codes:
+                        existing.codes.append(c)
+                continue
+
+            seen_names[key] = PlaceSuggestion(
+                place_id=pid,
+                name=name,
+                state=state,
+                place_type=ptype,
+                coverage=cov,
+                codes=codes,
             )
-    return results
+            if len(seen_names) >= 15:
+                break
+
+    return list(seen_names.values())
 
 
 @app.post("/api/search", response_model=SearchResponse)

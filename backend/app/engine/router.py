@@ -273,6 +273,10 @@ class SplitJourneyRouter:
             stop_to_mode=self.graph.stop_to_mode,
         )
         base_edges = self.graph.build_edges_for_window(travel_date, window_days=2)
+        for target_city_lower, _, _ in dest_targets:
+            base_edges.extend(
+                self.graph.query_direct_trains(origin_city, target_city_lower, travel_date, window_days=2)
+            )
         return self._merge_edges(base_edges, overlay)
 
     def find_best_journey(
