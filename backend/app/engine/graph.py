@@ -333,3 +333,135 @@ class TimeExpandedGraph:
                     )
                 )
         return edges
+
+
+    def query_corridor_train_edges(
+        self,
+        origin_city: str,
+        dest_city: str,
+        travel_date: datetime,
+        window_days: int = 2,
+        max_hubs: int = 10,
+        per_pair_limit: int = 4,
+    ) -> List[ScheduleEdge]:
+        """Find real 1-transfer hubs via SQL intersection of stations reachable from origin and reaching destination."""
+        o_key = origin_city.strip().lower()
+        d_key = dest_city.strip().lower()
+        o_stops = [s for s in self.city_to_stops.get(o_key, []) if self.stop_to_mode.get(s) == "rail"]
+        d_stops = [s for s in self.city_to_stops.get(d_key, []) if self.stop_to_mode.get(s) == "rail"]
+        if not o_stops or not d_stops:
+            return []
+
+        o_ph = ",".join("?" for _ in o_stops)
+        d_ph = ",".join("?" for _ in d_stops)
+
+        with sqlite3.connect(self.db_path) as conn:
+            has_table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='train_stops'"
+            ).fetchone()
+            if not has_table:
+                return []
+
+            hub_rows = conn.execute(
+                f"""
+                WITH from_o AS (
+                    SELECT DISTINCT b.station_code AS code
+                    FROM train_stops a
+                    JOIN train_stops b ON a.train_no = b.train_no AND a.seq < b.seq
+                    WHERE a.station_code IN ({o_ph})
+                      AND a.dep_min IS NOT NULL AND b.arr_min IS NOT NULL
+                ),
+                to_d AS (
+                    SELECT DISTINCT a.station_code AS code
+                    FROM train_stops a
+                    JOIN train_stops b ON a.train_no = b.train_no AND a.seq < b.seq
+                    WHERE b.station_code IN ({d_ph})
+                      AND a.dep_min IS NOT NULL AND b.arr_min IS NOT NULL
+                )
+                SELECT f.code, COALESCE(st.n_trains, 0) AS n_trains
+                FROM from_o f
+                JOIN to_d t ON f.code = t.code
+                LEFT JOIN station_stats st ON f.code = st.station_code
+                ORDER BY n_trains DESC
+                LIMIT ?
+                """,
+                (*o_stops, *d_stops, max_hubs),
+            ).fetchall()
+
+        hub_codes = [r[0] for r in hub_rows]
+        if not hub_codes:
+            return []
+
+        def _fetch_for_hub(from_codes: List[str], to_codes: List[str], limit: int) -> List[ScheduleEdge]:
+            f_ph = ",".join("?" for _ in from_codes)
+            t_ph = ",".join("?" for _ in to_codes)
+            sql = f"""
+                SELECT t.train_no, t.name, t.train_type, t.has_3a, t.has_sl,
+                       a.station_code, a.dep_min, a.cum_km,
+                       b.station_code, b.arr_min, b.cum_km
+                FROM train_stops a
+                JOIN train_stops b ON a.train_no = b.train_no AND a.seq < b.seq
+                JOIN trains t ON t.train_no = a.train_no
+                WHERE a.station_code IN ({f_ph})
+                  AND b.station_code IN ({t_ph})
+                  AND a.dep_min IS NOT NULL
+                  AND b.arr_min IS NOT NULL
+                  AND b.arr_min > a.dep_min
+                ORDER BY (b.arr_min - a.dep_min) ASC
+                LIMIT ?
+            """
+            with sqlite3.connect(self.db_path) as conn:
+                rows = conn.execute(sql, (*from_codes, *to_codes, limit)).fetchall()
+
+            base_day = datetime(travel_date.year, travel_date.month, travel_date.day, tzinfo=IST)
+            out: List[ScheduleEdge] = []
+            for day_idx in range(window_days):
+                service_day = base_day + timedelta(days=day_idx)
+                for (
+                    tno, tname, ttype, has_3a, has_sl,
+                    oc, dep_min, o_km,
+                    dc, arr_min, d_km,
+                ) in rows:
+                    dur = int(arr_min - dep_min)
+                    if dur <= 0:
+                        continue
+                    dist_km = max(10.0, float(d_km) - float(o_km))
+                    dep_dt = service_day + timedelta(minutes=int(dep_min) % 1440)
+                    arr_dt = dep_dt + timedelta(minutes=dur)
+                    if has_3a:
+                        t_class, fare = "3A", int(round((280 + dist_km * 1.15) / 10.0) * 10)
+                    elif has_sl:
+                        t_class, fare = "SL", int(round((140 + dist_km * 0.55) / 10.0) * 10)
+                    else:
+                        t_class, fare = "2S", int(round((60 + dist_km * 0.35) / 10.0) * 10)
+                    if ttype and ttype.upper() in ("RAJ", "SHAT", "VANDE", "SF"):
+                        fare = int(round(fare * 1.15 / 10.0) * 10)
+                    out.append(
+                        ScheduleEdge(
+                            trip_id=f"SPLIT-TR-{tno}-{oc}-{dc}@D{day_idx}",
+                            mode="train",
+                            operator="IRCTC",
+                            bus_operator_type=None,
+                            service_number=f"{tno} {tname}",
+                            origin_code=oc,
+                            origin_city=self.stop_to_city.get(oc, oc),
+                            dest_code=dc,
+                            dest_city=self.stop_to_city.get(dc, dc),
+                            departure_ist=dep_dt,
+                            arrival_ist=arr_dt,
+                            duration_mins=dur,
+                            fare_inr=max(50, fare),
+                            travel_class=t_class,
+                            quota="General",
+                            seat_status="CNF",
+                            freshness="scheduled",
+                            booking_url="https://www.irctc.co.in/",
+                        )
+                    )
+            return out
+
+        edges: List[ScheduleEdge] = []
+        for h_code in hub_codes:
+            edges.extend(_fetch_for_hub(o_stops, [h_code], per_pair_limit))
+            edges.extend(_fetch_for_hub([h_code], d_stops, per_pair_limit))
+        return edges

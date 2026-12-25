@@ -166,6 +166,10 @@ class SplitJourneyRouter:
 
         for target_city_lower, drop_opt, coverage_tag in dest_targets:
             allowed_hubs = self.graph.prune_corridor_hubs(o_key, target_city_lower, max_hubs=22)
+            for e in filtered_edges:
+                if e.trip_id.startswith("SPLIT-TR-"):
+                    allowed_hubs.add(e.origin_city.lower())
+                    allowed_hubs.add(e.dest_city.lower())
             by_origin_city: Dict[str, List[ScheduleEdge]] = {}
             for edge in filtered_edges:
                 oc = edge.origin_city.lower()
@@ -276,6 +280,9 @@ class SplitJourneyRouter:
         for target_city_lower, _, _ in dest_targets:
             base_edges.extend(
                 self.graph.query_direct_trains(origin_city, target_city_lower, travel_date, window_days=2)
+            )
+            base_edges.extend(
+                self.graph.query_corridor_train_edges(origin_city, target_city_lower, travel_date, window_days=2)
             )
         return self._merge_edges(base_edges, overlay)
 
