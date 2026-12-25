@@ -240,7 +240,7 @@ async def search_routes(req: SearchRequest) -> SearchResponse:
         travel_date=parsed_date,
         all_edges=merged_edges,
         value_of_hour_inr=req.value_of_hour_inr,
-        top_k=5,
+        top_k=25,
         max_transfers=req.max_transfers,
     )
     trains = router_engine._run_search_on_edges(
@@ -249,7 +249,7 @@ async def search_routes(req: SearchRequest) -> SearchResponse:
         travel_date=parsed_date,
         all_edges=merged_edges,
         value_of_hour_inr=req.value_of_hour_inr,
-        top_k=5,
+        top_k=25,
         allowed_modes={"train"},
     )
     flights = router_engine._run_search_on_edges(
@@ -258,7 +258,7 @@ async def search_routes(req: SearchRequest) -> SearchResponse:
         travel_date=parsed_date,
         all_edges=merged_edges,
         value_of_hour_inr=req.value_of_hour_inr,
-        top_k=5,
+        top_k=25,
         allowed_modes={"flight"},
     )
     buses = router_engine._run_search_on_edges(
@@ -267,7 +267,7 @@ async def search_routes(req: SearchRequest) -> SearchResponse:
         travel_date=parsed_date,
         all_edges=merged_edges,
         value_of_hour_inr=req.value_of_hour_inr,
-        top_k=5,
+        top_k=25,
         allowed_modes={"bus"},
     )
     split_journeys = router_engine._run_search_on_edges(
@@ -276,7 +276,7 @@ async def search_routes(req: SearchRequest) -> SearchResponse:
         travel_date=parsed_date,
         all_edges=merged_edges,
         value_of_hour_inr=req.value_of_hour_inr,
-        top_k=5,
+        top_k=25,
         max_transfers=req.max_transfers,
         split_only=True,
     )

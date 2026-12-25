@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import type { Journey, Leg, SearchRequest, SearchResponse } from "./types/transit";
 
 type WindowFilter = "all" | "split" | "trains" | "flights" | "buses";
+type SortMode = "balanced" | "time" | "cost";
 
 interface ModeWindowConfig {
   key: Exclude<WindowFilter, "all">;
@@ -16,6 +17,26 @@ interface ModeWindowConfig {
   subtitle: string;
   emptyText: string;
   journeys: Journey[];
+}
+
+const PAGE_SIZE = 5;
+
+function todayIsoIST(): string {
+  const now = new Date();
+  const istMs = now.getTime() + 5.5 * 60 * 60 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
+}
+
+function sortJourneys(list: Journey[], sortMode: SortMode): Journey[] {
+  const copy = [...list];
+  if (sortMode === "time") {
+    copy.sort((a, b) => a.total_duration_mins - b.total_duration_mins);
+  } else if (sortMode === "cost") {
+    copy.sort((a, b) => a.total_fare_inr - b.total_fare_inr);
+  } else {
+    copy.sort((a, b) => a.weighted_cost_score - b.weighted_cost_score);
+  }
+  return copy;
 }
 
 function PlannerDashboard() {
@@ -28,14 +49,25 @@ function PlannerDashboard() {
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [selectedMapJourney, setSelectedMapJourney] = useState<Journey | null>(null);
   const [windowFilter, setWindowFilter] = useState<WindowFilter>("all");
+  const [sortMode, setSortMode] = useState<SortMode>("balanced");
+  const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
   const [reportLeg, setReportLeg] = useState<Leg | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const defaultDate = todayIsoIST();
+
   const runSearch = async (req: SearchRequest) => {
+    const today = todayIsoIST();
+    if (req.travel_date < today) {
+      setError(`Please choose today (${today}) or a future travel date.`);
+      return;
+    }
+
     setActiveRequest(req);
     setLoading(true);
     setError(null);
+    setVisibleCounts({});
     try {
       const res = await fetch("/api/search", {
         method: "POST",
@@ -64,28 +96,28 @@ function PlannerDashboard() {
           title: "Split Journeys",
           subtitle: "Multimodal & hub-transfer combinations",
           emptyText: `No split journeys found for ${searchResult.origin} → ${searchResult.destination}.`,
-          journeys: searchResult.split_journeys,
+          journeys: sortJourneys(searchResult.split_journeys, sortMode),
         },
         {
           key: "trains",
           title: "Trains",
-          subtitle: "Direct & rail-only options",
+          subtitle: "Direct & rail-only options (real IR timetable)",
           emptyText: `No train routes found for ${searchResult.origin} → ${searchResult.destination}.`,
-          journeys: searchResult.trains,
+          journeys: sortJourneys(searchResult.trains, sortMode),
         },
         {
           key: "flights",
           title: "Flights",
-          subtitle: "Air connections & airport hops",
+          subtitle: "Estimated air connections & airport hops",
           emptyText: `No flight routes found for ${searchResult.origin} → ${searchResult.destination}.`,
-          journeys: searchResult.flights,
+          journeys: sortJourneys(searchResult.flights, sortMode),
         },
         {
           key: "buses",
           title: "Buses",
-          subtitle: "Intercity & state-transport coaches",
+          subtitle: "Estimated intercity & state-transport coaches",
           emptyText: `No bus routes found for ${searchResult.origin} → ${searchResult.destination}.`,
-          journeys: searchResult.buses,
+          journeys: sortJourneys(searchResult.buses, sortMode),
         },
       ]
     : [];
@@ -150,7 +182,7 @@ function PlannerDashboard() {
         <SearchBar
           initialOrigin={activeRequest?.origin ?? ""}
           initialDestination={activeRequest?.destination ?? ""}
-          initialDate={activeRequest?.travel_date ?? "2026-12-20"}
+          initialDate={activeRequest?.travel_date ?? defaultDate}
           initialValueOfHour={activeRequest?.value_of_hour_inr ?? 100}
           loading={loading}
           onSearch={runSearch}
@@ -168,14 +200,14 @@ function PlannerDashboard() {
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-4 shadow-xs">
-                    <p className="text-xs font-bold tracking-wider text-indigo-700 uppercase">National Mesh</p>
-                    <p className="mt-1 text-2xl font-extrabold text-slate-900">83 Cities</p>
-                    <p className="mt-0.5 text-xs text-slate-600">217 rail junctions, airports &amp; ISBTs</p>
+                    <p className="text-xs font-bold tracking-wider text-indigo-700 uppercase">National Rail Mesh</p>
+                    <p className="mt-1 text-2xl font-extrabold text-slate-900">8,539 Stations</p>
+                    <p className="mt-0.5 text-xs text-slate-600">5,208 real Indian Railways trains</p>
                   </div>
                   <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-4 shadow-xs">
-                    <p className="text-xs font-bold tracking-wider text-sky-700 uppercase">Active Schedules</p>
-                    <p className="mt-1 text-2xl font-extrabold text-slate-900">2,006 Legs</p>
-                    <p className="mt-0.5 text-xs text-slate-600">Train + Flight + Volvo Bus combinations</p>
+                    <p className="text-xs font-bold tracking-wider text-sky-700 uppercase">Timetable Stops</p>
+                    <p className="mt-1 text-2xl font-extrabold text-slate-900">417,080 Stops</p>
+                    <p className="mt-0.5 text-xs text-slate-600">Direct + 1-transfer SQL hub routing</p>
                   </div>
                   <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-xs">
                     <p className="text-xs font-bold tracking-wider text-emerald-700 uppercase">Smart Last-Mile</p>
@@ -192,10 +224,10 @@ function PlannerDashboard() {
 
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {[
-                      { from: "Bhopal", to: "Chennai", tag: "Bus + Train Split", note: "Save up to 60% vs direct flight via Hyderabad" },
-                      { from: "Jhansi", to: "Bhopal", tag: "Express Rail", note: "Direct Shatabdi & Punjab Mail corridor" },
-                      { from: "Bhopal", to: "Banda", tag: "Nearest-Hub Road Drop", note: "Train to Jhansi (VGLJ) + 192 km road drop" },
-                      { from: "Indore", to: "Bengaluru", tag: "Train + Flight Split", note: "Compare direct air vs hub-transfer options" },
+                      { from: "Banda", to: "Chennai", tag: "1-Transfer Rail Split", note: "Real trains via Kanpur (CNB) with ≥2h buffer" },
+                      { from: "Jhansi", to: "Mathura", tag: "Direct Express Rail", note: "Real Shatabdi & Garib Rath timings" },
+                      { from: "Bhopal", to: "Chennai", tag: "Multimodal Split", note: "Compare direct & hub-transfer options" },
+                      { from: "Indore", to: "Bengaluru", tag: "Train + Flight Split", note: "Compare estimated air vs hub-transfer options" },
                     ].map((c) => (
                       <button
                         key={`${c.from}-${c.to}`}
@@ -204,7 +236,7 @@ function PlannerDashboard() {
                           runSearch({
                             origin: c.from,
                             destination: c.to,
-                            travel_date: "2026-12-20",
+                            travel_date: defaultDate,
                             value_of_hour_inr: 150,
                           })
                         }
@@ -212,7 +244,7 @@ function PlannerDashboard() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-bold text-slate-900 group-hover:text-indigo-700">
-                            {c.from} {"→"} {c.to}
+                            {c.from} → {c.to}
                           </span>
                           <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
                             {c.tag}
@@ -238,7 +270,10 @@ function PlannerDashboard() {
                         journey={searchResult.best_route}
                         highlight
                         isSelectedOnMap={selectedMapJourney?.journey_id === searchResult.best_route.journey_id}
-                        onSelectMap={(j) => setSelectedMapJourney(j)}
+                        onSelectMap={(j) => {
+                          setSelectedJourney(j);
+                          setSelectedMapJourney(j);
+                        }}
                         onReportFare={(leg) => setReportLeg(leg)}
                       />
                     </div>
@@ -256,36 +291,61 @@ function PlannerDashboard() {
                   <div>
                     <h2 className="text-sm font-bold text-slate-900">Mode Comparison Windows</h2>
                     <p className="text-xs text-slate-500">
-                      Compare Split Journeys, Trains, Flights, and Buses side-by-side
+                      Sorted across all returned routes before paging
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setWindowFilter("all")}
-                      className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                        windowFilter === "all"
-                          ? "bg-slate-900 text-white"
-                          : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      All Side-by-Side
-                    </button>
-                    {modeWindows.map((win) => (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                      {(
+                        [
+                          { id: "balanced", label: "All (Balanced)" },
+                          { id: "time", label: "Time" },
+                          { id: "cost", label: "Cost" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSortMode(opt.id)}
+                          className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                            sortMode === opt.id
+                              ? "bg-indigo-600 text-white"
+                              : "text-slate-700 hover:bg-slate-200/70"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
                       <button
-                        key={win.key}
                         type="button"
-                        onClick={() => setWindowFilter(win.key)}
+                        onClick={() => setWindowFilter("all")}
                         className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                          windowFilter === win.key
+                          windowFilter === "all"
                             ? "bg-slate-900 text-white"
                             : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                         }`}
                       >
-                        {win.title} ({win.journeys.length})
+                        All Side-by-Side
                       </button>
-                    ))}
+                      {modeWindows.map((win) => (
+                        <button
+                          key={win.key}
+                          type="button"
+                          onClick={() => setWindowFilter(win.key)}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                            windowFilter === win.key
+                              ? "bg-slate-900 text-white"
+                              : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {win.title} ({win.journeys.length})
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -294,44 +354,67 @@ function PlannerDashboard() {
                     windowFilter === "all" ? "xl:grid-cols-2" : ""
                   }`}
                 >
-                  {visibleWindows.map((win) => (
-                    <section
-                      key={win.key}
-                      className="flex flex-col rounded-2xl border border-slate-200 bg-slate-100/60 p-4"
-                    >
-                      <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-900">{win.title}</h3>
-                          <p className="text-xs text-slate-600">{win.subtitle}</p>
-                        </div>
-                        <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-bold text-slate-800">
-                          {win.journeys.length}
-                        </span>
-                      </div>
+                  {visibleWindows.map((win) => {
+                    const limit = visibleCounts[win.key] ?? PAGE_SIZE;
+                    const shown = win.journeys.slice(0, limit);
+                    const remaining = win.journeys.length - shown.length;
 
-                      {win.journeys.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-600">
-                          {win.emptyText}
+                    return (
+                      <section
+                        key={win.key}
+                        className="flex flex-col rounded-2xl border border-slate-200 bg-slate-100/60 p-4"
+                      >
+                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                          <div>
+                            <h3 className="text-sm font-bold text-slate-900">{win.title}</h3>
+                            <p className="text-xs text-slate-600">{win.subtitle}</p>
+                          </div>
+                          <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-bold text-slate-800">
+                            {win.journeys.length}
+                          </span>
                         </div>
-                      ) : (
-                        <div className="space-y-3.5">
-                          {win.journeys.map((journey) => (
-                            <JourneyCard
-                              key={`${win.key}-${journey.journey_id}`}
-                              journey={journey}
-                              isSelectedOnMap={selectedMapJourney?.journey_id === journey.journey_id}
-                              onSelectMap={(j) => setSelectedMapJourney(j)}
-                              onReportFare={(leg) => setReportLeg(leg)}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  ))}
+
+                        {win.journeys.length === 0 ? (
+                          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-600">
+                            {win.emptyText}
+                          </div>
+                        ) : (
+                          <div className="space-y-3.5">
+                            {shown.map((journey) => (
+                              <JourneyCard
+                                key={`${win.key}-${journey.journey_id}`}
+                                journey={journey}
+                                isSelectedOnMap={selectedMapJourney?.journey_id === journey.journey_id}
+                                onSelectMap={(j) => {
+                                  setSelectedJourney(j);
+                                  setSelectedMapJourney(j);
+                                }}
+                                onReportFare={(leg) => setReportLeg(leg)}
+                              />
+                            ))}
+                            {remaining > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setVisibleCounts((prev) => ({
+                                    ...prev,
+                                    [win.key]: limit + PAGE_SIZE,
+                                  }))
+                                }
+                                className="w-full rounded-xl border border-slate-300 bg-white py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+                              >
+                                Load more ({remaining} remaining)
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
                 </div>
 
                 <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
-                  {searchResult.disclaimer}
+                  {searchResult.disclaimer} Train running days are treated as daily from open timetable data; fares, flights, and buses are distance-based estimates.
                 </p>
               </>
             )}
