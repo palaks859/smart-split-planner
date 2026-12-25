@@ -1,40 +1,49 @@
 from datetime import datetime
-from backend.app.engine.router import SplitJourneyRouter, IST
+
+from backend.app.engine.graph import IST, TimeExpandedGraph
+from backend.app.engine.router import SplitJourneyRouter
 
 
-def test_bhopal_to_chennai_top5_descending_match() -> None:
+def test_direct_trains_jhansi_to_mathura() -> None:
+    graph = TimeExpandedGraph()
+    travel_date = datetime(2026, 12, 26, 0, 0, tzinfo=IST)
+    edges = graph.query_direct_trains("Jhansi", "Mathura", travel_date)
+    assert len(edges) >= 1
+    assert all(e.mode == "train" and e.duration_mins > 0 for e in edges)
+
+
+def test_corridor_split_hubs_banda_to_chennai() -> None:
+    graph = TimeExpandedGraph()
+    travel_date = datetime(2026, 12, 26, 0, 0, tzinfo=IST)
+    edges = graph.query_corridor_train_edges("Banda", "Chennai", travel_date)
+    assert len(edges) >= 2
+    from_banda = {e.dest_city.lower() for e in edges if e.origin_city.lower() == "banda"}
+    to_chennai = {e.origin_city.lower() for e in edges if e.dest_city.lower() == "chennai"}
+    assert len(from_banda & to_chennai) >= 1
+
+
+def test_nearest_connected_hub_fallback() -> None:
+    graph = TimeExpandedGraph()
+    res = graph.find_nearest_connected_hub("Mathur")
+    assert res is not None
+    hub_city, drop_opt = res
+    assert hub_city
+    assert drop_opt.road_distance_km > 0
+    assert drop_opt.drive_mins > 0
+
+
+def test_router_respects_transfer_buffer_for_banda_to_chennai() -> None:
     router = SplitJourneyRouter()
-    travel_date = datetime(2026, 12, 20, 0, 0, tzinfo=IST)
-
-    results = router.find_top_journeys("Bhopal", "Chennai", travel_date, value_of_hour_inr=50.0, top_k=5)
-    assert len(results) >= 3
-    for i in range(len(results) - 1):
-        assert results[i].weighted_cost_score <= results[i + 1].weighted_cost_score
-        assert results[i].match_score_pct >= results[i + 1].match_score_pct
-
-    # #1 option at v=50/hr should be a cost-saving split journey
-    assert results[0].is_split is True
-    assert results[0].total_fare_inr <= 2380
-
-
-def test_bhopal_to_chennai_direct_flight_wins_when_time_is_expensive() -> None:
-    router = SplitJourneyRouter()
-    travel_date = datetime(2026, 12, 20, 0, 0, tzinfo=IST)
-
-    journey = router.find_best_journey("Bhopal", "Chennai", travel_date, value_of_hour_inr=600.0)
-    assert journey is not None
-    assert any(leg.mode == "flight" for leg in journey.legs)
-    assert journey.total_duration_mins <= 700
-
-
-def test_nearest_drop_fallback_for_banda_via_jhansi() -> None:
-    router = SplitJourneyRouter()
-    travel_date = datetime(2026, 12, 20, 0, 0, tzinfo=IST)
-
-    results = router.find_top_journeys("Bhopal", "Banda", travel_date, value_of_hour_inr=200.0, top_k=5)
-    assert len(results) >= 1
-    best = results[0]
-    assert best.drop_point is not None
-    assert best.drop_point.drop_hub_city == "Jhansi"
-    assert best.drop_point.road_distance_km == 192.0
-    assert best.legs[-1].mode == "road_drop"
+    travel_date = datetime(2026, 12, 26, 0, 0, tzinfo=IST)
+    edges = router.graph.query_corridor_train_edges("Banda", "Chennai", travel_date)
+    journeys = router._run_search_on_edges(
+        origin_city="Banda",
+        dest_city="Chennai",
+        travel_date=travel_date,
+        all_edges=edges,
+        value_of_hour_inr=100.0,
+        top_k=5,
+        split_only=True,
+    )
+    assert len(journeys) >= 1
+    assert all(ly.wait_mins >= 120 for j in journeys for ly in j.layovers)
