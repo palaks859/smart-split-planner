@@ -465,3 +465,51 @@ class TimeExpandedGraph:
             edges.extend(_fetch_for_hub(o_stops, [h_code], per_pair_limit))
             edges.extend(_fetch_for_hub([h_code], d_stops, per_pair_limit))
         return edges
+
+    def find_nearest_connected_hub(
+        self, place_name: str, min_trains: int = 20
+    ) -> Optional[Tuple[str, DropOption]]:
+        """Find the nearest well-connected railway junction and build an estimated road-drop option."""
+        key = place_name.strip().lower()
+        place = self.places_by_name.get(key)
+        if not place:
+            return None
+
+        with sqlite3.connect(self.db_path) as conn:
+            has_stats = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='station_stats'"
+            ).fetchone()
+            if not has_stats:
+                return None
+            rows = conn.execute(
+                """
+                SELECT s.stop_code, s.city, s.lat, s.lon, st.n_trains
+                FROM stops s
+                JOIN station_stats st ON s.stop_code = st.station_code
+                WHERE s.mode = 'rail' AND st.n_trains >= ?
+                """,
+                (min_trains,),
+            ).fetchall()
+
+        best: Optional[Tuple[float, str, str]] = None
+        for code, city, lat, lon, _n in rows:
+            if city.strip().lower() == key:
+                continue
+            dist = haversine_km(place.lat, place.lon, lat, lon)
+            if best is None or dist < best[0]:
+                best = (dist, code, city)
+
+        if best is None or best[0] > 250.0:
+            return None
+
+        dist_km, hub_code, hub_city = best
+        road_km = round(max(5.0, dist_km * 1.25), 1)
+        drive_mins = max(15, int(round((road_km / 48.0) * 60)))
+        opt = DropOption(
+            hub_stop_code=hub_code,
+            hub_city=hub_city,
+            road_distance_km=road_km,
+            drive_mins=drive_mins,
+            rate_per_km_inr=12.0,
+        )
+        return (hub_city.strip().lower(), opt)

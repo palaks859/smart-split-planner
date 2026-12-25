@@ -218,6 +218,42 @@ class SplitJourneyRouter:
                 )
                 raw_journeys.append(journey)
 
+        if not raw_journeys and not split_only:
+            fb = self.graph.find_nearest_connected_hub(dest_city)
+            if fb is not None:
+                fb_city_lower, fb_drop_opt = fb
+                fb_edges = list(filtered_edges)
+                if not allowed_modes or "train" in allowed_modes:
+                    fb_edges.extend(
+                        self.graph.query_direct_trains(origin_city, fb_city_lower, travel_date, window_days=2)
+                    )
+                    fb_edges.extend(
+                        self.graph.query_corridor_train_edges(origin_city, fb_city_lower, travel_date, window_days=2)
+                    )
+                fb_by_origin: Dict[str, List[ScheduleEdge]] = {}
+                for e in fb_edges:
+                    fb_by_origin.setdefault(e.origin_city.lower(), []).append(e)
+                path = self._dijkstra_single(
+                    origin_lower=o_key,
+                    dest_lower=fb_city_lower,
+                    by_origin_city=fb_by_origin,
+                    earliest_start=earliest_start,
+                    value_of_hour_inr=value_of_hour_inr,
+                    max_transfers=max_transfers,
+                    enforce_buffers=enforce_buffers,
+                    banned_edge_ids=set(),
+                )
+                if path:
+                    raw_journeys.append(
+                        self._build_journey(
+                            edges=path,
+                            value_of_hour_inr=value_of_hour_inr,
+                            dest_display_name=dest_city.strip(),
+                            drop_opt=fb_drop_opt,
+                            coverage_tag="Map only",
+                        )
+                    )
+
         raw_journeys.sort(key=lambda j: j.weighted_cost_score)
         top_results = raw_journeys[:top_k]
 
