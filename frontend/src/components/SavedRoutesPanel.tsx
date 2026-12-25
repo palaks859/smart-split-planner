@@ -69,19 +69,25 @@ export function SavedRoutesPanel({
         headers: authHeaders(),
         body: JSON.stringify({
           user_id: userId,
+          label: `${activeSearch.origin} → ${activeSearch.destination}`,
           origin: activeSearch.origin,
           destination: activeSearch.destination,
           travel_date: activeSearch.travel_date,
           value_of_hour_inr: activeSearch.value_of_hour_inr,
-          best_fare_inr: bestFareInr ?? null,
-          best_duration_mins: bestDurationMins ?? null,
+          best_summary:
+            bestFareInr != null || bestDurationMins != null
+              ? {
+                  best_fare_inr: bestFareInr ?? null,
+                  best_duration_mins: bestDurationMins ?? null,
+                }
+              : null,
         }),
       });
       if (!res.ok) {
         throw new Error(`Could not save route (${res.status})`);
       }
       const created: SavedRoute = await res.json();
-      setRoutes((prev) => [created, ...prev.filter((r) => r.route_id !== created.route_id)]);
+      setRoutes((prev) => [created, ...prev.filter((r) => String(r.route_id) !== String(created.route_id))]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save route");
     } finally {
@@ -89,11 +95,11 @@ export function SavedRoutesPanel({
     }
   };
 
-  const handleDelete = async (routeId: string) => {
+  const handleDelete = async (routeId: string | number) => {
     setError(null);
     try {
       const res = await fetch(
-        `/api/saved-routes/${encodeURIComponent(routeId)}?user_id=${encodeURIComponent(userId)}`,
+        `/api/saved-routes/${encodeURIComponent(String(routeId))}?user_id=${encodeURIComponent(userId)}`,
         {
           method: "DELETE",
           headers: authHeaders(),
@@ -102,7 +108,7 @@ export function SavedRoutesPanel({
       if (!res.ok) {
         throw new Error(`Could not delete route (${res.status})`);
       }
-      setRoutes((prev) => prev.filter((r) => r.route_id !== routeId));
+      setRoutes((prev) => prev.filter((r) => String(r.route_id) !== String(routeId)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete route");
     }
@@ -146,50 +152,55 @@ export function SavedRoutesPanel({
             <span className="font-semibold text-slate-800">Bookmark Search</span>.
           </div>
         ) : (
-          routes.map((route) => (
-            <div
-              key={route.route_id}
-              className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  onSelectRoute({
-                    origin: route.origin,
-                    destination: route.destination,
-                    travel_date: route.travel_date,
-                    value_of_hour_inr: route.value_of_hour_inr,
-                    max_transfers: 2,
-                  })
-                }
-                className="flex-1 text-left"
+          routes.map((route) => {
+            const fare =
+              route.best_fare_inr ??
+              (route as unknown as { best_summary?: { best_fare_inr?: number | null } }).best_summary?.best_fare_inr;
+            return (
+              <div
+                key={route.route_id}
+                className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
               >
-                <p className="text-sm font-semibold text-slate-900">
-                  {route.origin} <span className="text-slate-400">→</span> {route.destination}
-                </p>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  {route.travel_date} · ₹{route.value_of_hour_inr}/hr
-                  {route.best_fare_inr != null ? ` · ₹${route.best_fare_inr.toLocaleString("en-IN")}` : ""}
-                </p>
-              </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSelectRoute({
+                      origin: route.origin,
+                      destination: route.destination,
+                      travel_date: route.travel_date,
+                      value_of_hour_inr: route.value_of_hour_inr,
+                      max_transfers: 2,
+                    })
+                  }
+                  className="flex-1 text-left"
+                >
+                  <p className="text-sm font-semibold text-slate-900">
+                    {route.origin} <span className="text-slate-400">→</span> {route.destination}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {route.travel_date} · ₹{route.value_of_hour_inr}/hr
+                    {fare != null ? ` · ₹${fare.toLocaleString("en-IN")}` : ""}
+                  </p>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => handleDelete(route.route_id)}
-                title="Remove saved route"
-                aria-label={`Delete saved route ${route.origin} to ${route.destination}`}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-700"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path
-                    fillRule="evenodd"
-                    d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </button>
-            </div>
-          ))
+                <button
+                  type="button"
+                  onClick={() => handleDelete(route.route_id)}
+                  title="Remove saved route"
+                  aria-label={`Delete saved route ${route.origin} to ${route.destination}`}
+                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-700"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                    <path
+                      fillRule="evenodd"
+                      d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+              </div>
+            );
+          })
         )}
       </div>
     </aside>

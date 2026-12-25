@@ -147,7 +147,7 @@ def seed_database(conn: sqlite3.Connection) -> None:
         "INSERT OR REPLACE INTO schedules VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         sample_schedules,
     )
-            conn.execute("""
+    conn.execute("""
             CREATE TABLE IF NOT EXISTS saved_routes (
                 route_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL,
