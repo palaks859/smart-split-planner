@@ -464,6 +464,12 @@ class TimeExpandedGraph:
         for h_code in hub_codes:
             edges.extend(_fetch_for_hub(o_stops, [h_code], per_pair_limit))
             edges.extend(_fetch_for_hub([h_code], d_stops, per_pair_limit))
+
+        # 2-change routes: connect the busiest corridor hubs to each other
+        # so Dijkstra can find origin -> hub1 -> hub2 -> destination with >=2h buffers.
+        core_hubs = hub_codes[:6]
+        if len(core_hubs) >= 2:
+            edges.extend(_fetch_for_hub(core_hubs, core_hubs, limit=18))
         return edges
 
     def find_nearest_connected_hub(
