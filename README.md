@@ -1,33 +1,33 @@
-# Smart Split-Journey Planner(In Progress)
+# Smart Split-Journey Planner
 
-An Indian multimodal transit planner that compares direct trains, flights, buses, and safe multi-city split journeys in **INR (₹)** and **IST** using a time-expanded routing engine.
+Multimodal Indian transit routing engine comparing **direct** and **split-journey** routes in INR and IST. When a direct train isn't available (or is sold out / too slow), it finds real **1-transfer and 2-transfer** rail combinations via busy junctions with enforced layover buffers, plus a **nearest well-connected station fallback** with an estimated road leg.
 
-## Scope & Guardrails
-- **Covers:** Indian intercity trains, flights, and buses in ₹ and IST; split journeys through hub cities with mode-specific transfer buffers; risk tags (`CNF`, `RAC`, `WL`, `TIGHT_CONNECTION`); and nearest-hub road drop fallbacks for towns/villages without direct stations.
-- **Does Not Cover:** Ticket booking, payment processing, Tatkal automation, scraping gated portals (IRCTC/redBus), or delay protection across separately booked tickets. Users always tap out to official operator sites to verify and book.
+**Live Demo:** https://smart-split-planner.vercel.app
 
-## Data Freshness & Trust Badges
-Because no free Indian API provides guaranteed live inventory across all three modes, every leg displays its exact data age:
-- **Live** *(Green dot)*: Fetched within the last few minutes from an active source.
-- **Cached** *(Amber dot)*: Real observed fare or seat availability older than a few minutes.
-- **Scheduled** *(Grey dot)*: Official timetable or GTFS feed without live seat counts.
-- **Estimated** *(Dashed border)*: Calculated from corridor distance/km rates or crowd-reported fares; confirm on the operator site before booking.
+## What's Inside (Real Numbers)
+- **Timetable:** 5,208 real Indian Railways trains, 417,080 stops, 7,991 deduplicated places (~8,500 stations).
+- **Routing:** Dijkstra time-expanded graph with SQL hub-intersection queries for 1-transfer and 2-transfer rail splits (>=120 min buffer, +30 min night buffer).
+- **Fallback:** Nearest well-connected railway junction (n_trains >= 20) with an estimated road drop-off leg.
+- **Performance:** ~0.58s median local search latency (Banda -> Chennai: 0.59s, Jhansi -> Mathura: 0.57s).
+- **Tests:** 14/14 passing pytest suite covering health, autocomplete, direct trains, split routing, and buffer rules.
 
-## India Data Sources & Verified Limits (Dec 2026)
-| Mode | Source | Coverage | Free-Tier Limits & Caveats |
-| :--- | :--- | :--- | :--- |
-| **Trains** | Indian Railways GTFS & datameet | ~10,503 rail routes & ~8,900 station coordinates | Static schedules only; no live fares or seat counts. |
-| **Trains** | RailRadar API | Timetables, live running status, station boards | Free-tier rate limits unverified; requires fallback to cached/scheduled data. |
-| **Flights** | Travelpayouts (Aviasales) API | Cached flight prices & airport/city lists | Cache built from user searches; requires Aviasales partner sign-up; not live inventory. |
-| **Flights** | Apify Flight Offers Actor | Live Google Flights fares with layovers | ~$0.008/search; constrained by Apify free monthly credit—use on-demand with short TTL cache. |
-| **Buses** | State RTC GTFS (APSRTC, BMTC) | Static state bus routes & schedules | Limited to states publishing GTFS; no live seat counts or private operators. |
-| **Buses** | Corridor Distance + Crowd Reports | Private AC/Non-AC Sleeper & Seater estimates | Partner APIs (redBus/AbhiBus) are gated; fares estimated per km and refined via user reports. |
-| **Places** | LGD Villages + OSM + OSRM | Towns/villages and precomputed road distances | Distances precomputed offline in SQLite to respect public Nominatim/OSRM rate limits. |
+## Architecture
+- Frontend: React + Vite + TypeScript (Vercel) -> /api/* proxy
+- Backend: FastAPI (Render)
+  - TimeExpandedGraph (SQLite: trains, train_stops, stops, places)
+  - SplitJourneyRouter (Dijkstra + transfer buffers + time-value scoring)
 
-## Repository Structure
-- `backend/app/schemas/transit.py` — Canonical `Leg`, `Layover`, `DropPointInfo`, and `Journey` Pydantic models.
-- `backend/app/engine/` — Time-expanded graph, transfer buffer enforcement, and `C = F + v * T + R` scoring.
-- `data/processed/hubs_and_routes.json` — 20 Indian hub cities and 6 test corridors.
-- `data/scripts/build_db.py` — Initializes and seeds `data/smart_split.db`.
-- `data/scripts/import_gtfs.py` — Ingests Indian Railways and State RTC GTFS feeds into SQLite.
-- `frontend/` — React + TypeScript UI, custom SVG icons, and MapLibre GL JS corridor map.
+## Data Honesty & Limitations
+- **Train timings** come from an open Indian Railways timetable dataset. Running days are not included in the source data, so trains are treated as **daily**.
+- **Fares** for trains, flights, and buses are **distance-based estimates** in INR -- always verify live fares and seat availability on the official operator site before booking.
+- **Split-journey tickets** are booked separately and carry no delay protection.
+
+## Local Setup
+- Backend: uvicorn backend.app.main:app --reload
+- Frontend: cd frontend && npm install && npm run dev
+- Tests & Build: pytest -q && cd frontend && npm run build
+
+## Tech Stack
+- **Backend:** Python, FastAPI, SQLite, Pydantic, Pytest
+- **Frontend:** React, Vite, TypeScript, Tailwind CSS
+- **Deployment:** Vercel (frontend), Render (backend)
