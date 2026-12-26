@@ -160,7 +160,7 @@ def seed_database(conn: sqlite3.Connection) -> None:
                 created_at_ist TEXT NOT NULL
             )
         """)
-        conn.commit()
+    conn.commit()
 
 
 if __name__ == "__main__":
