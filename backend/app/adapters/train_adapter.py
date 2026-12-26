@@ -113,3 +113,46 @@ class TrainAdapter:
                 )
             )
         return edges
+
+    async def fetch_delay(self, train_number: str) -> Optional[Dict[str, Any]]:
+        """Fetches historical average delay & punctuality stats for a train (6h SQLite cache)."""
+        train_no = "".join(ch for ch in str(train_number).split()[0] if ch.isdigit())
+        if not train_no:
+            return None
+
+        cache_key = f"train_delay:{train_no}"
+        cached = self.cache.get(cache_key, allow_stale=False)
+        if cached:
+            payload, _, _ = cached
+            return payload if isinstance(payload, dict) else None
+
+        if not self.api_key:
+            return None
+
+        url = f"https://api.railradar.in/v1/trains/{train_no}/delay"
+        headers = {"X-API-Key": self.api_key}
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_secs) as client:
+                resp = await client.get(url, headers=headers)
+                resp.raise_for_status()
+                body = resp.json()
+                data = body.get("data") if isinstance(body, dict) else None
+                if isinstance(data, dict):
+                    summary = data.get("summary") or {}
+                    result = {
+                        "train_number": train_no,
+                        "avg_arrival_delay_mins": summary.get("averageArrivalDelayMinutes"),
+                        "avg_departure_delay_mins": summary.get("averageDepartureDelayMinutes"),
+                        "punctuality_pct": summary.get("punctualityPercentage"),
+                        "max_delay_station": summary.get("maxDelayStation"),
+                    }
+                    self.cache.set(cache_key, "train_delay", result, ttl_seconds=21600)
+                    return result
+        except Exception:
+            pass
+
+        stale = self.cache.get(cache_key, allow_stale=True)
+        if stale:
+            payload, _, _ = stale
+            return payload if isinstance(payload, dict) else None
+        return None
