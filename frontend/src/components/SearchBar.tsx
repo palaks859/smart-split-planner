@@ -15,6 +15,7 @@ interface SearchBarProps {
   initialTimeValue?: number;
   initialValueOfHour?: number;
   loading: boolean;
+  onValueOfHourChange?: (value: number) => void;
   onSearch: (params: {
     origin: string;
     destination: string;
@@ -30,6 +31,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   initialTimeValue,
   initialValueOfHour,
   loading,
+  onValueOfHourChange,
   onSearch,
 }) => {
   const [origin, setOrigin] = useState(initialOrigin);
@@ -231,7 +233,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             max={1000}
             step={25}
             value={timeValue}
-            onChange={(e) => setTimeValue(Number(e.target.value))}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              setTimeValue(next);
+              onValueOfHourChange?.(next);
+            }}
             className="mt-2 h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-indigo-600"
           />
           <div className="mt-1 flex justify-between text-[11px] font-medium text-slate-600">

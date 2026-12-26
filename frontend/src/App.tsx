@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { CrowdFareModal } from "./components/CrowdFareModal";
 import { JourneyCard } from "./components/JourneyCard";
 import { LoginModal } from "./components/LoginModal";
@@ -7,6 +7,8 @@ import { SavedRoutesPanel } from "./components/SavedRoutesPanel";
 import { SearchBar } from "./components/SearchBar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import type { Journey, Leg, SearchRequest, SearchResponse } from "./types/transit";
+
+const FareDurationChart = lazy(() => import("./components/FareDurationChart"));
 
 type WindowFilter = "all" | "split" | "trains" | "flights" | "buses";
 type SortMode = "balanced" | "time" | "cost";
@@ -27,8 +29,15 @@ function todayIsoIST(): string {
   return new Date(istMs).toISOString().slice(0, 10);
 }
 
-function sortJourneys(list: Journey[], sortMode: SortMode): Journey[] {
-  const copy = [...list];
+function liveScore(j: Journey, valueOfHour: number): number {
+  return j.total_fare_inr + (j.total_duration_mins / 60) * valueOfHour + j.risk_penalty_inr;
+}
+
+function sortJourneys(list: Journey[], sortMode: SortMode, valueOfHour: number): Journey[] {
+  const copy = list.map((j) => ({
+    ...j,
+    weighted_cost_score: liveScore(j, valueOfHour),
+  }));
   if (sortMode === "time") {
     copy.sort((a, b) => a.total_duration_mins - b.total_duration_mins);
   } else if (sortMode === "cost") {
@@ -45,6 +54,7 @@ function PlannerDashboard() {
 
   const [activeRequest, setActiveRequest] = useState<SearchRequest | null>(null);
   const mapSectionRef = useRef<HTMLDivElement | null>(null);
+  const [liveValueOfHour, setLiveValueOfHour] = useState<number>(100);
   const [selectedJourney, setSelectedJourney] = useState<Journey | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [selectedMapJourney, setSelectedMapJourney] = useState<Journey | null>(null);
@@ -65,6 +75,7 @@ function PlannerDashboard() {
     }
 
     setActiveRequest(req);
+    setLiveValueOfHour(req.value_of_hour_inr);
     setLoading(true);
     setError(null);
     setVisibleCounts({});
@@ -89,6 +100,22 @@ function PlannerDashboard() {
     }
   };
 
+  const liveBestRoute = useMemo(() => {
+    if (!searchResult) return null;
+    const pool = searchResult.all_options.length > 0 ? searchResult.all_options : [];
+    if (pool.length === 0) return searchResult.best_route;
+    let best = pool[0];
+    let bestVal = liveScore(best, liveValueOfHour);
+    for (let i = 1; i < pool.length; i++) {
+      const score = liveScore(pool[i], liveValueOfHour);
+      if (score < bestVal) {
+        best = pool[i];
+        bestVal = score;
+      }
+    }
+    return { ...best, weighted_cost_score: bestVal };
+  }, [searchResult, liveValueOfHour]);
+
   const modeWindows: ModeWindowConfig[] = searchResult
     ? [
         {
@@ -96,28 +123,28 @@ function PlannerDashboard() {
           title: "Split Journeys",
           subtitle: "Multimodal & hub-transfer combinations",
           emptyText: `No split journeys found for ${searchResult.origin} → ${searchResult.destination}.`,
-          journeys: sortJourneys(searchResult.split_journeys, sortMode),
+          journeys: sortJourneys(searchResult.split_journeys, sortMode, liveValueOfHour),
         },
         {
           key: "trains",
           title: "Trains",
           subtitle: "Direct & rail-only options (real IR timetable)",
           emptyText: `No train routes found for ${searchResult.origin} → ${searchResult.destination}.`,
-          journeys: sortJourneys(searchResult.trains, sortMode),
+          journeys: sortJourneys(searchResult.trains, sortMode, liveValueOfHour),
         },
         {
           key: "flights",
           title: "Flights",
           subtitle: "Estimated air connections & airport hops",
           emptyText: `No flight routes found for ${searchResult.origin} → ${searchResult.destination}.`,
-          journeys: sortJourneys(searchResult.flights, sortMode),
+          journeys: sortJourneys(searchResult.flights, sortMode, liveValueOfHour),
         },
         {
           key: "buses",
           title: "Buses",
           subtitle: "Estimated intercity & state-transport coaches",
           emptyText: `No bus routes found for ${searchResult.origin} → ${searchResult.destination}.`,
-          journeys: sortJourneys(searchResult.buses, sortMode),
+          journeys: sortJourneys(searchResult.buses, sortMode, liveValueOfHour),
         },
       ]
     : [];
@@ -185,6 +212,7 @@ function PlannerDashboard() {
           initialDate={activeRequest?.travel_date ?? defaultDate}
           initialValueOfHour={activeRequest?.value_of_hour_inr ?? 100}
           loading={loading}
+          onValueOfHourChange={setLiveValueOfHour}
           onSearch={runSearch}
         />
 
@@ -199,17 +227,17 @@ function PlannerDashboard() {
             {!searchResult && !loading && !error && (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-4 shadow-xs">
+                  <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
                     <p className="text-xs font-bold tracking-wider text-indigo-700 uppercase">National Rail Mesh</p>
                     <p className="mt-1 text-2xl font-extrabold text-slate-900">8,539 Stations</p>
                     <p className="mt-0.5 text-xs text-slate-600">5,208 real Indian Railways trains</p>
                   </div>
-                  <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-4 shadow-xs">
+                  <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
                     <p className="text-xs font-bold tracking-wider text-sky-700 uppercase">Timetable Stops</p>
                     <p className="mt-1 text-2xl font-extrabold text-slate-900">417,080 Stops</p>
                     <p className="mt-0.5 text-xs text-slate-600">Direct + 1-transfer SQL hub routing</p>
                   </div>
-                  <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-xs">
+                  <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
                     <p className="text-xs font-bold tracking-wider text-emerald-700 uppercase">Smart Last-Mile</p>
                     <p className="mt-1 text-2xl font-extrabold text-slate-900">Hub Drop-Off</p>
                     <p className="mt-0.5 text-xs text-slate-600">Nearest-junction road fallback included</p>
@@ -240,7 +268,7 @@ function PlannerDashboard() {
                             value_of_hour_inr: 150,
                           })
                         }
-                        className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-left transition hover:border-indigo-400 hover:bg-indigo-50/50"
+                        className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-400 hover:bg-indigo-50/50 hover:shadow-md"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-bold text-slate-900 group-hover:text-indigo-700">
@@ -261,15 +289,16 @@ function PlannerDashboard() {
             {searchResult && (
               <>
                 <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-start">
-                  {searchResult.best_route && (
+                  {liveBestRoute && (
                     <div className="xl:col-span-6">
                       <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-indigo-700">
                         Recommended Best Route
                       </h2>
                       <JourneyCard
-                        journey={searchResult.best_route}
+                        key={`best-${liveBestRoute.journey_id}`}
+                        journey={liveBestRoute}
                         highlight
-                        isSelectedOnMap={selectedMapJourney?.journey_id === searchResult.best_route.journey_id}
+                        isSelectedOnMap={selectedMapJourney?.journey_id === liveBestRoute.journey_id}
                         onSelectMap={(j) => {
                           setSelectedJourney(j);
                           setSelectedMapJourney(j);
@@ -279,13 +308,31 @@ function PlannerDashboard() {
                     </div>
                   )}
 
-                  <div className={searchResult.best_route ? "xl:col-span-6" : "xl:col-span-12"}>
+                  <div className={liveBestRoute ? "xl:col-span-6" : "xl:col-span-12"}>
                     <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
                       Interactive Corridor Map
                     </h2>
-                    <div ref={mapSectionRef}><RouteMapPanel journey={selectedJourney ?? searchResult.best_route} /></div>
+                    <div ref={mapSectionRef}><RouteMapPanel journey={selectedJourney ?? liveBestRoute} /></div>
                   </div>
                 </div>
+
+                {searchResult.all_options.length > 0 && (
+                  <Suspense
+                    fallback={
+                      <div className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white p-4" />
+                    }
+                  >
+                    <FareDurationChart
+                      journeys={searchResult.all_options}
+                      bestRouteId={liveBestRoute?.journey_id}
+                      valueOfHour={liveValueOfHour}
+                      onSelectJourney={(j) => {
+                        setSelectedJourney(j);
+                        setSelectedMapJourney(j);
+                      }}
+                    />
+                  </Suspense>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
                   <div>
@@ -380,17 +427,22 @@ function PlannerDashboard() {
                           </div>
                         ) : (
                           <div className="space-y-3.5">
-                            {shown.map((journey) => (
-                              <JourneyCard
+                            {shown.map((journey, index) => (
+                              <div
                                 key={`${win.key}-${journey.journey_id}`}
-                                journey={journey}
-                                isSelectedOnMap={selectedMapJourney?.journey_id === journey.journey_id}
-                                onSelectMap={(j) => {
-                                  setSelectedJourney(j);
-                                  setSelectedMapJourney(j);
-                                }}
-                                onReportFare={(leg) => setReportLeg(leg)}
-                              />
+                                className="animate-card-in"
+                                style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
+                              >
+                                <JourneyCard
+                                  journey={journey}
+                                  isSelectedOnMap={selectedMapJourney?.journey_id === journey.journey_id}
+                                  onSelectMap={(j) => {
+                                    setSelectedJourney(j);
+                                    setSelectedMapJourney(j);
+                                  }}
+                                  onReportFare={(leg) => setReportLeg(leg)}
+                                />
+                              </div>
                             ))}
                             {remaining > 0 && (
                               <button

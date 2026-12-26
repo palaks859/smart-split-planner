@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { isSupabaseConfigured } from "../lib/supabase";
+import { SplitBeamBanner } from "./SplitBeamBanner";
 
 interface LoginModalProps {
   isOpen?: boolean;
@@ -55,7 +56,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, open, fullPage =
             Smart Split-Journey Planner
             </span>
           </div>
-          <h2 className="mt-3 text-2xl font-bold text-slate-900">
+          <SplitBeamBanner />
+          <h2 className="mt-2 text-2xl font-bold text-slate-900">
             {mode === "signin" ? "Welcome back" : "Create your account"}
           </h2>
           <p className="mt-1 text-sm text-slate-600">

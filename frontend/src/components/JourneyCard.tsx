@@ -1,5 +1,7 @@
+import { useState } from "react";
 import type { Journey, Leg } from "../types/transit";
 import { DropPointCard } from "./DropPointCard";
+import { RouteTimeline } from "./RouteTimeline";
 
 function formatDuration(mins: number): string {
   const h = Math.floor(mins / 60);
@@ -110,9 +112,12 @@ export function JourneyCard({
   onSelectMap,
   onReportFare,
 }: JourneyCardProps) {
+  const [expanded, setExpanded] = useState(highlight);
+  const legCount = journey.legs.length;
+
   return (
     <article
-      className={`rounded-2xl border bg-white p-4 shadow-sm transition sm:p-5 ${
+      className={`rounded-2xl border bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${
         isSelectedOnMap
           ? "border-indigo-500 ring-2 ring-indigo-200"
           : highlight
@@ -162,8 +167,41 @@ export function JourneyCard({
         </div>
       </div>
 
-      <div className="mt-4 space-y-3">
-        {journey.legs.map((leg, idx) => (
+      <RouteTimeline journey={journey} />
+
+      <div className="mt-3 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-800"
+        >
+          <span>
+            {expanded
+              ? "Hide leg details"
+              : `View ${legCount} ${legCount === 1 ? "leg" : "leg"} details & layovers`}
+          </span>
+          <svg
+            className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${
+              expanded ? "rotate-180" : ""
+            }`}
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fillRule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clipRule="evenodd"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <div className="accordion-panel" data-open={expanded}>
+        <div className="accordion-inner">
+          <div className="mt-3.5 space-y-3">
+            {journey.legs.map((leg, idx) => (
           <div key={leg.leg_id} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
             <div className="flex flex-wrap items-start justify-between gap-2.5">
               <div className="flex items-start gap-2.5">
@@ -239,9 +277,11 @@ export function JourneyCard({
             )}
           </div>
         ))}
-      </div>
+          </div>
 
-      {journey.drop_point && <DropPointCard dropPoint={journey.drop_point} />}
+          {journey.drop_point && <DropPointCard dropPoint={journey.drop_point} />}
+        </div>
+      </div>
     </article>
   );
 }
