@@ -45,14 +45,15 @@ class TrainAdapter:
     async def _query_railradar(
         self, origin_code: str, dest_code: str, date_str: str
     ) -> Optional[List[Dict[str, Any]]]:
-        url = "https://api.railradar.in/api/v1/trains/between"
+        url = f"https://api.railradar.in/v1/trains/between/{origin_code}/{dest_code}"
         headers = {"X-API-Key": self.api_key}
-        params = {"from": origin_code, "to": dest_code, "date": date_str}
+        params = {"date": date_str}
         try:
             async with httpx.AsyncClient(timeout=self.timeout_secs) as client:
                 resp = await client.get(url, headers=headers, params=params)
                 resp.raise_for_status()
-                trains = resp.json().get("trains", [])
+                body = resp.json()
+                trains = body.get("data", {}).get("trains", []) if isinstance(body, dict) else []
                 return trains if isinstance(trains, list) else None
         except Exception:
             return None
@@ -69,12 +70,24 @@ class TrainAdapter:
         edges: List[ScheduleEdge] = []
         base_day = datetime(travel_date.year, travel_date.month, travel_date.day, tzinfo=IST)
         for idx, item in enumerate(items):
-            dep_h, dep_m = map(int, item.get("dep_time", "08:00").split(":"))
-            duration_mins = int(item.get("duration_mins", 720))
+            train_info = item.get("train", {}) if isinstance(item.get("train"), dict) else {}
+            from_info = item.get("from", {}) if isinstance(item.get("from"), dict) else {}
+            to_info = item.get("to", {}) if isinstance(item.get("to"), dict) else {}
+
+            dep_str = from_info.get("departure") or item.get("dep_time") or "08:00"
+            try:
+                dep_h, dep_m = map(int, str(dep_str).split(":")[:2])
+            except Exception:
+                dep_h, dep_m = 8, 0
+
+            duration_mins = int(item.get("duration") or item.get("duration_mins") or 720)
             dep_dt = base_day.replace(hour=dep_h, minute=dep_m)
             arr_dt = dep_dt + timedelta(minutes=duration_mins)
-            train_no = str(item.get("train_number", f"1200{idx}"))
-            train_name = item.get("train_name", "Express")
+            train_no = str(train_info.get("number") or item.get("train_number") or f"1200{idx}")
+            train_name = str(train_info.get("name") or item.get("train_name") or "Express")
+
+            distance_km = float(item.get("distance") or 0)
+            est_fare = int(item.get("fare_inr") or (max(350, int(distance_km * 1.45)) if distance_km else 1150))
 
             edges.append(
                 ScheduleEdge(
@@ -84,16 +97,16 @@ class TrainAdapter:
                     bus_operator_type=None,
                     service_number=f"{train_no} {train_name}",
                     origin_code=origin_code,
-                    origin_city=item.get("origin_city", origin_code),
+                    origin_city=str(from_info.get("city") or item.get("origin_city") or origin_code),
                     dest_code=dest_code,
-                    dest_city=item.get("dest_city", dest_code),
+                    dest_city=str(to_info.get("city") or item.get("dest_city") or dest_code),
                     departure_ist=dep_dt,
                     arrival_ist=arr_dt,
                     duration_mins=duration_mins,
-                    fare_inr=int(item.get("fare_inr", 1150)),
-                    travel_class=item.get("travel_class", "3A"),
-                    quota=item.get("quota", "General"),
-                    seat_status=item.get("seat_status", "CNF"),
+                    fare_inr=est_fare,
+                    travel_class=str(item.get("travel_class") or "3A"),
+                    quota=str(item.get("quota") or "General"),
+                    seat_status=str(item.get("seat_status") or "CNF"),
                     freshness=freshness,
                     observed_at_ist=observed_dt,
                     booking_url="https://www.irctc.co.in/",
