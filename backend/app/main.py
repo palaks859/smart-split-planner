@@ -401,3 +401,12 @@ def delete_saved_route(route_id: int, user_id: str = Query(..., min_length=2)) -
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Saved route not found")
     return {"status": "deleted", "route_id": route_id}
+
+
+@app.get("/api/trains/{train_number}/delay")
+async def get_train_delay(train_number: str):
+    """Returns cached historical average delay & punctuality stats for a train."""
+    info = await router_engine.adapters.train_adapter.fetch_delay(train_number)
+    if not info:
+        raise HTTPException(status_code=404, detail="Delay stats unavailable for this train")
+    return info
