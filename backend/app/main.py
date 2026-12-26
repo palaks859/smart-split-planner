@@ -163,7 +163,9 @@ def health_check() -> dict:
 @app.get("/api/places", response_model=List[PlaceSuggestion])
 def autocomplete_places(q: str = Query(default="", max_length=60)) -> List[PlaceSuggestion]:
     raw_q = q.strip().lower()
+    nospace_q = raw_q.replace(" ", "")
     term = f"%{raw_q}%"
+    nospace_term = f"%{nospace_q}%"
     prefix = f"{raw_q}%"
 
     with sqlite3.connect(DEFAULT_DB_PATH) as conn:
@@ -176,13 +178,15 @@ def autocomplete_places(q: str = Query(default="", max_length=60)) -> List[Place
             LEFT JOIN station_stats st ON s.stop_code = st.station_code
             WHERE ? = ''
                OR LOWER(p.name) LIKE ?
+               OR REPLACE(LOWER(p.name), ' ', '') LIKE ?
                OR LOWER(COALESCE(s.stop_code, '')) LIKE ?
                OR LOWER(COALESCE(s.stop_name, '')) LIKE ?
+               OR REPLACE(LOWER(COALESCE(s.stop_name, '')), ' ', '') LIKE ?
             GROUP BY p.place_id, p.name, p.state, p.place_type, p.coverage
             ORDER BY
                 CASE
                     WHEN LOWER(COALESCE(s.stop_code, '')) = ? THEN 0
-                    WHEN LOWER(p.name) LIKE ? THEN 1
+                    WHEN LOWER(p.name) LIKE ? OR REPLACE(LOWER(p.name), ' ', '') LIKE ? THEN 1
                     ELSE 2
                 END,
                 CASE p.coverage WHEN 'Full' THEN 1 WHEN 'Partial' THEN 2 ELSE 3 END,
@@ -190,7 +194,7 @@ def autocomplete_places(q: str = Query(default="", max_length=60)) -> List[Place
                 p.name
             LIMIT 40
             """,
-            (raw_q, term, term, term, raw_q, prefix),
+            (raw_q, term, nospace_term, term, term, nospace_term, raw_q, prefix, nospace_term),
         ).fetchall()
 
         # Deduplicate places with identical city names (e.g. PL-JHANSI & PL-VGLJ)

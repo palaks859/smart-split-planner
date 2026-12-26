@@ -110,6 +110,12 @@ class TimeExpandedGraph:
 
     def resolve_destination_targets(self, dest_name: str) -> List[Tuple[str, Optional[DropOption], str]]:
         key = dest_name.strip().lower()
+        if key not in self.places_by_name and key not in self.city_to_stops:
+            nospace = key.replace(" ", "")
+            for candidate_key in self.places_by_name:
+                if candidate_key.replace(" ", "") == nospace:
+                    key = candidate_key
+                    break
         place = self.places_by_name.get(key)
         if key in self.city_to_stops:
             cov = place.coverage if place else "Full"
