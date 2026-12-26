@@ -10,6 +10,31 @@ from backend.app.adapters.train_adapter import TrainAdapter
 from backend.app.engine.graph import DEFAULT_DB_PATH, ScheduleEdge
 
 
+
+CITY_TO_IATA: Dict[str, str] = {
+    "delhi": "DEL",
+    "new delhi": "DEL",
+    "bengaluru": "BLR",
+    "bangalore": "BLR",
+    "mumbai": "BOM",
+    "chennai": "MAA",
+    "hyderabad": "HYD",
+    "kolkata": "CCU",
+    "pune": "PNQ",
+    "ahmedabad": "AMD",
+    "jaipur": "JAI",
+    "lucknow": "LKO",
+    "bhopal": "BHO",
+    "indore": "IDR",
+    "kochi": "COK",
+    "goa": "GOI",
+    "varanasi": "VNS",
+    "patna": "PAT",
+    "nagpur": "NAG",
+    "chandigarh": "IXC",
+}
+
+
 class AdapterManager:
     """Coordinates live flight, train, and crowd-refined bus adapters with safe fallbacks."""
 
@@ -30,6 +55,18 @@ class AdapterManager:
         mode_map = stop_to_mode or {}
         air_origins = [s for s in origin_stops if mode_map.get(s, "air") == "air"][:2]
         air_dests = [s for s in dest_stops if mode_map.get(s, "air") == "air"][:2]
+        if not air_origins:
+            for s in origin_stops:
+                city_key = stop_to_city.get(s, "").strip().lower()
+                if city_key in CITY_TO_IATA:
+                    air_origins = [CITY_TO_IATA[city_key]]
+                    break
+        if not air_dests:
+            for s in dest_stops:
+                city_key = stop_to_city.get(s, "").strip().lower()
+                if city_key in CITY_TO_IATA:
+                    air_dests = [CITY_TO_IATA[city_key]]
+                    break
         rail_origins = [s for s in origin_stops if mode_map.get(s, "rail") == "rail"][:2]
         rail_dests = [s for s in dest_stops if mode_map.get(s, "rail") == "rail"][:2]
 
