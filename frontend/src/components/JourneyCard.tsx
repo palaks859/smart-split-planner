@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Journey, Leg } from "../types/transit";
 import { DropPointCard } from "./DropPointCard";
 import { RouteTimeline } from "./RouteTimeline";
@@ -95,6 +95,86 @@ function freshnessStyle(freshness: Leg["freshness"]): string {
     default:
       return "bg-slate-100 text-slate-700 border-slate-200";
   }
+}
+
+
+interface TrainDelayStats {
+  train_number: string;
+  avg_arrival_delay_mins: number | null;
+  avg_departure_delay_mins: number | null;
+  punctuality_pct: number | null;
+  max_delay_station?: {
+    stationCode?: string;
+    stationName?: string;
+    delayMinutes?: number;
+  } | null;
+}
+
+const trainDelayCache = new Map<string, TrainDelayStats | null>();
+
+function extractTrainNumber(serviceNumber: string): string | null {
+  const match = serviceNumber.match(/\b(\d{4,5})\b/);
+  return match ? match[1] : null;
+}
+
+function TrainDelayBadge({ serviceNumber, active }: { serviceNumber: string; active: boolean }) {
+  const trainNo = extractTrainNumber(serviceNumber);
+  const [stats, setStats] = useState<TrainDelayStats | null>(
+    trainNo && trainDelayCache.has(trainNo) ? trainDelayCache.get(trainNo) ?? null : null
+  );
+
+  useEffect(() => {
+    if (!active || !trainNo) return;
+    if (trainDelayCache.has(trainNo)) {
+      setStats(trainDelayCache.get(trainNo) ?? null);
+      return;
+    }
+
+    let cancelled = false;
+    const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+    fetch(`${base}/api/trains/${trainNo}/delay`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: TrainDelayStats | null) => {
+        trainDelayCache.set(trainNo, data);
+        if (!cancelled) setStats(data);
+      })
+      .catch(() => {
+        trainDelayCache.set(trainNo, null);
+        if (!cancelled) setStats(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [active, trainNo]);
+
+  if (!stats || (stats.avg_arrival_delay_mins == null && stats.punctuality_pct == null)) {
+    return null;
+  }
+
+  const avgDelay = stats.avg_arrival_delay_mins;
+  const pct = stats.punctuality_pct;
+  const maxSt = stats.max_delay_station;
+  const tooltip = maxSt?.stationName
+    ? `Worst avg delay: ${maxSt.stationName} (${maxSt.stationCode ?? ""}) ~${maxSt.delayMinutes ?? 0}m`
+    : "Historical punctuality stats from RailRadar";
+
+  const colorClass =
+    avgDelay != null && avgDelay <= 15
+      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      : avgDelay != null && avgDelay <= 45
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-rose-200 bg-rose-50 text-rose-800";
+
+  return (
+    <span
+      title={tooltip}
+      className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${colorClass}`}
+    >
+      {avgDelay != null ? `Avg delay ${avgDelay}m` : "Delay stats"}
+      {pct != null ? ` ? ${pct}% on-time` : ""}
+    </span>
+  );
 }
 
 interface JourneyCardProps {
@@ -237,6 +317,9 @@ export function JourneyCard({
                 >
                   {leg.freshness}: {leg.freshness_label}
                 </span>
+                {leg.mode === "train" && (
+                  <TrainDelayBadge serviceNumber={leg.service_number} active={expanded} />
+                )}
                 {leg.risk_tags.map((tag) => (
                   <span
                     key={tag}
