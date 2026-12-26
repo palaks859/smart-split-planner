@@ -9,13 +9,12 @@ from backend.app.engine.graph import IST, ScheduleEdge
 
 
 class FlightAdapter:
-    """Fetches flight fares via Travelpayouts / Apify with 6s timeout and TTL cache fallback."""
+    """Fetches flight fares via Travelpayouts with 6s timeout and TTL cache fallback."""
 
     def __init__(self, cache: AdapterCache, timeout_secs: float = 6.0) -> None:
         self.cache = cache
         self.timeout_secs = timeout_secs
         self.travelpayouts_token = os.getenv("TRAVELPAYOUTS_TOKEN", "").strip()
-        self.apify_token = os.getenv("APIFY_TOKEN", "").strip()
 
     async def fetch_legs(
         self, origin_code: str, dest_code: str, travel_date: datetime
