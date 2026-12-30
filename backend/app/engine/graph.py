@@ -87,7 +87,7 @@ class TimeExpandedGraph:
                 stop_rows = conn.execute("""
                     SELECT s.stop_code, s.city, s.mode
                     FROM stops s
-                    LEFT JOIN station_stats ss ON UPPER(ss.code) = UPPER(s.stop_code)
+                    LEFT JOIN station_stats ss ON UPPER(ss.station_code) = UPPER(s.stop_code)
                     ORDER BY COALESCE(ss.n_trains, 0) DESC, s.stop_code ASC
                 """).fetchall()
             except sqlite3.OperationalError:
