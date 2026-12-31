@@ -172,7 +172,7 @@ class TimeExpandedGraph:
             return set(self.city_to_stops.keys())
 
         direct_km = max(100.0, haversine_km(o_place.lat, o_place.lon, d_place.lat, d_place.lon))
-        scored_hubs: List[Tuple[float, str]] = []
+        scored_hubs: List[Tuple[int, float, str]] = []
 
         for hub_key in self.city_to_stops:
             if hub_key in (origin_lower, dest_lower):
@@ -185,11 +185,12 @@ class TimeExpandedGraph:
                 + haversine_km(h_place.lat, h_place.lon, d_place.lat, d_place.lon)
             )
             if detour_km <= direct_km * 1.45:
-                scored_hubs.append((detour_km, hub_key))
+                coverage_tier = 0 if h_place.coverage == "Full" else 1
+                scored_hubs.append((coverage_tier, detour_km, hub_key))
 
-        scored_hubs.sort(key=lambda x: x[0])
+        scored_hubs.sort(key=lambda x: (x[0], x[1]))
         allowed = {origin_lower, dest_lower}
-        allowed.update(h for _, h in scored_hubs[:max_hubs])
+        allowed.update(h for _, _, h in scored_hubs[:max_hubs])
         return allowed
 
     def get_required_buffer_mins(self, from_mode: str, to_mode: str, arrival_ist: datetime) -> int:
@@ -288,13 +289,36 @@ class TimeExpandedGraph:
             ORDER BY (b.arr_min - a.dep_min) ASC
             LIMIT ?
         """
+        o_rank = {code: idx for idx, code in enumerate(o_stops)}
+        d_rank = {code: idx for idx, code in enumerate(d_stops)}
+
         with sqlite3.connect(self.db_path) as conn:
             has_table = conn.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='train_stops'"
             ).fetchone()
             if not has_table:
                 return []
-            rows = conn.execute(sql, (*o_stops, *d_stops, limit)).fetchall()
+            raw_rows = conn.execute(sql, (*o_stops, *d_stops, limit * 8)).fetchall()
+
+        best_per_train: Dict[str, Tuple[Tuple[int, int, int], tuple]] = {}
+        for row in raw_rows:
+            tno = row[0]
+            o_code = row[5]
+            d_code = row[8]
+            dur = int(row[9] - row[6])
+            if dur <= 0:
+                continue
+            # Prefer major terminals (station_stats rank) over suburban halts like MSO/WCN/BBQ.
+            d_suburban_penalty = 1 if d_code == "BBQ" else 0
+            rank_key = (o_rank.get(o_code, 999), d_suburban_penalty, d_rank.get(d_code, 999), dur)
+            prev = best_per_train.get(tno)
+            if prev is None or rank_key < prev[0]:
+                best_per_train[tno] = (rank_key, row)
+
+        rows = [
+            item[1]
+            for item in sorted(best_per_train.values(), key=lambda x: (x[1][9] - x[1][6]))[:limit]
+        ]
 
         base_day = datetime(travel_date.year, travel_date.month, travel_date.day, tzinfo=IST)
         edges: List[ScheduleEdge] = []
